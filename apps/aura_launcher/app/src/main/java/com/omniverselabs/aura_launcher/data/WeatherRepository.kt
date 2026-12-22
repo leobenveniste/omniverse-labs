@@ -12,17 +12,56 @@ import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
+import java.text.SimpleDateFormat
+import java.util.Locale
 import kotlin.math.roundToInt
+
+data class DailyForecast(
+    val dayLabel: String,
+    val weatherCode: Int,
+    val minCelsius: Double,
+    val maxCelsius: Double
+) {
+    fun formattedMin(useCelsius: Boolean): String {
+        val value = if (useCelsius) minCelsius else (minCelsius * 9.0 / 5.0) + 32.0
+        return "${value.roundToInt()}°"
+    }
+
+    fun formattedMax(useCelsius: Boolean): String {
+        val value = if (useCelsius) maxCelsius else (maxCelsius * 9.0 / 5.0) + 32.0
+        return "${value.roundToInt()}°"
+    }
+}
 
 data class WeatherState(
     val temperatureCelsius: Double,
     val weatherCode: Int,
     val isDay: Boolean,
+    val apparentTemperatureCelsius: Double = temperatureCelsius,
+    val windSpeedKmh: Double = 0.0,
+    val forecast: List<DailyForecast> = emptyList(),
     val fetchedAtMillis: Long = System.currentTimeMillis()
 ) {
     fun formattedTemp(useCelsius: Boolean): String {
         val value = if (useCelsius) temperatureCelsius else (temperatureCelsius * 9.0 / 5.0) + 32.0
         return "${value.roundToInt()}°"
+    }
+
+    fun formattedFeelsLike(useCelsius: Boolean): String {
+        val value = if (useCelsius) apparentTemperatureCelsius else (apparentTemperatureCelsius * 9.0 / 5.0) + 32.0
+        return "${value.roundToInt()}°"
+    }
+
+    fun conditionLabel(): String = when (weatherCode) {
+        0 -> "Clear"
+        1, 2 -> "Partly"
+        3 -> "Cloudy"
+        in 45..48 -> "Fog"
+        in 51..57 -> "Drizzle"
+        in 61..67, in 80..82 -> "Rain"
+        in 71..77, 85, 86 -> "Snow"
+        in 95..99 -> "Storm"
+        else -> "Cloudy"
     }
 }
 
@@ -43,7 +82,9 @@ class WeatherRepository(private val context: Context) {
 
         val urlString = "https://api.open-meteo.com/v1/forecast" +
             "?latitude=${coords.first}&longitude=${coords.second}" +
-            "&current=temperature_2m,weather_code,is_day"
+            "&current=temperature_2m,apparent_temperature,weather_code,is_day,wind_speed_10m" +
+            "&daily=weather_code,temperature_2m_max,temperature_2m_min" +
+            "&timezone=auto&forecast_days=4"
 
         val json = httpGet(urlString) ?: return@withContext cached
         val parsed = parseOpenMeteoJson(json) ?: return@withContext cached
@@ -99,11 +140,47 @@ class WeatherRepository(private val context: Context) {
 
     companion object {
         fun parseOpenMeteoJson(rawJson: String): WeatherState? = runCatching {
-            val current = JSONObject(rawJson).getJSONObject("current")
+            val root = JSONObject(rawJson)
+            val current = root.getJSONObject("current")
+            val temp = current.getDouble("temperature_2m")
+            val forecastList = mutableListOf<DailyForecast>()
+            val daily = root.optJSONObject("daily")
+            if (daily != null) {
+                val times = daily.optJSONArray("time")
+                val codes = daily.optJSONArray("weather_code")
+                val mins = daily.optJSONArray("temperature_2m_min")
+                val maxs = daily.optJSONArray("temperature_2m_max")
+                val inFmt = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+                val outFmt = SimpleDateFormat("EEE", Locale.getDefault())
+                if (times != null && codes != null && mins != null && maxs != null) {
+                    val count = minOf(times.length(), codes.length(), mins.length(), maxs.length())
+                    for (i in 0 until minOf(count, 4)) {
+                        val dateStr = times.optString(i)
+                        val dayLabel = if (i == 0) {
+                            "TODAY"
+                        } else {
+                            runCatching {
+                                inFmt.parse(dateStr)?.let { outFmt.format(it).uppercase() }
+                            }.getOrNull() ?: dateStr.takeLast(2)
+                        }
+                        forecastList.add(
+                            DailyForecast(
+                                dayLabel = dayLabel,
+                                weatherCode = codes.optInt(i, 0),
+                                minCelsius = mins.optDouble(i, temp),
+                                maxCelsius = maxs.optDouble(i, temp)
+                            )
+                        )
+                    }
+                }
+            }
             WeatherState(
-                temperatureCelsius = current.getDouble("temperature_2m"),
+                temperatureCelsius = temp,
                 weatherCode = current.optInt("weather_code", 0),
-                isDay = current.optInt("is_day", 1) == 1
+                isDay = current.optInt("is_day", 1) == 1,
+                apparentTemperatureCelsius = current.optDouble("apparent_temperature", temp),
+                windSpeedKmh = current.optDouble("wind_speed_10m", 0.0),
+                forecast = forecastList
             )
         }.getOrNull()
     }

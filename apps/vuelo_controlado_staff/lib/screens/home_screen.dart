@@ -3,10 +3,12 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../models/case_model.dart';
 import '../models/event_model.dart';
+import '../models/user_model.dart';
 import '../services/auth_service.dart';
-import '../theme/app_theme.dart';
+import '../services/help_alert_service.dart';
 import '../widgets/app_background.dart';
-import '../widgets/motion_components.dart';
+import '../widgets/help_alert_overlay.dart';
+import '../widgets/profile_hold_fab.dart';
 import 'events/events_list_screen.dart';
 import 'events/event_detail_screen.dart';
 import 'cases/cases_hub_screen.dart';
@@ -35,11 +37,13 @@ class _HomeScreenState extends State<HomeScreen> {
   String? _selectedEventId;
   EventModel? _caseEventTarget;
   CaseModel? _editingCase;
+  String? _lastCaseEventId;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final authService = context.watch<AuthService>();
+    final helpAlertService = context.watch<HelpAlertService?>();
     final currentUser = authService.currentUser;
 
     if (currentUser == null) {
@@ -51,6 +55,18 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ),
       );
+    }
+
+    final activeAlerts =
+        helpAlertService?.activeAlertsForCurrentUser ?? const [];
+    final unseenIncoming = helpAlertService?.nextUnseenIncomingAlert;
+    if (unseenIncoming != null && helpAlertService != null) {
+      helpAlertService.markModalSeen(unseenIncoming.id);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        HapticFeedback.heavyImpact();
+        showHelpAlertIncomingDialog(context, initialAlert: unseenIncoming);
+      });
     }
 
     final bool canSystemPop = _currentIndex == 2;
@@ -73,78 +89,70 @@ class _HomeScreenState extends State<HomeScreen> {
       child: Scaffold(
         extendBody: true,
         body: AppBackground(
-          child: AnimatedSwitcher(
-            duration: const Duration(milliseconds: 240),
-            switchInCurve: Curves.easeOutCubic,
-            switchOutCurve: Curves.easeInCubic,
-            transitionBuilder: (child, animation) {
-              return FadeTransition(
-                opacity: animation,
-                child: ScaleTransition(
-                  scale: Tween<double>(begin: 0.985, end: 1.0).animate(
-                    CurvedAnimation(
-                      parent: animation,
-                      curve: Curves.easeOutCubic,
+          child: Stack(
+            children: [
+              AnimatedSwitcher(
+                duration: const Duration(milliseconds: 240),
+                switchInCurve: Curves.easeOutCubic,
+                switchOutCurve: Curves.easeInCubic,
+                transitionBuilder: (child, animation) {
+                  return FadeTransition(
+                    opacity: animation,
+                    child: ScaleTransition(
+                      scale: Tween<double>(begin: 0.985, end: 1.0).animate(
+                        CurvedAnimation(
+                          parent: animation,
+                          curve: Curves.easeOutCubic,
+                        ),
+                      ),
+                      child: child,
                     ),
-                  ),
-                  child: child,
+                  );
+                },
+                child: KeyedSubtree(
+                  key: ValueKey<int>(_currentIndex),
+                  child: _buildCurrentTab(),
                 ),
-              );
-            },
-            child: KeyedSubtree(
-              key: ValueKey<int>(_currentIndex),
-              child: _buildCurrentTab(),
-            ),
+              ),
+              if (activeAlerts.isNotEmpty)
+                Positioned(
+                  top: 0,
+                  left: 0,
+                  right: 0,
+                  child: HelpAlertBanner(
+                    alert: activeAlerts.first,
+                    isSender: activeAlerts.first.senderId == currentUser.id,
+                    onTap: () {
+                      final alert = activeAlerts.first;
+                      if (alert.senderId == currentUser.id) {
+                        showHelpAlertSenderSheet(
+                          context,
+                          alert: alert,
+                          recipientCount: 0,
+                          alreadyActive: true,
+                        );
+                      } else {
+                        showHelpAlertIncomingDialog(
+                          context,
+                          initialAlert: alert,
+                        );
+                      }
+                    },
+                  ),
+                ),
+            ],
           ),
         ),
-        // Botón Principal Central: PERFIL (M3 Expressive Hero FAB con micro-rebote)
-        floatingActionButton: PressableScale(
-          targetScale: 0.92,
-          semanticLabel: 'Mi Credencial y Perfil',
+        // Botón Principal Central: PERFIL (tap) / AYUDA URGENTE (mantener 2.5s)
+        floatingActionButton: ProfileHoldFAB(
+          isSelected: _currentIndex == 2,
+          hasActiveAlert: activeAlerts.isNotEmpty,
           onTap: () {
-            HapticFeedback.mediumImpact();
             if (_currentIndex != 2) {
               setState(() => _currentIndex = 2);
             }
           },
-          child: Container(
-            width: 56,
-            height: 56,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [
-                  theme.colorScheme.primary,
-                  AppTheme.cyanAccent,
-                ],
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: theme.colorScheme.primary.withValues(alpha: 0.42),
-                  blurRadius: 12,
-                  offset: const Offset(0, 4),
-                ),
-              ],
-            ),
-            child: Tooltip(
-              message: 'Mi Credencial y Perfil',
-              child: Center(
-                child: AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 200),
-                  child: Icon(
-                    _currentIndex == 2
-                        ? Icons.badge_rounded
-                        : Icons.badge_outlined,
-                    key: ValueKey(_currentIndex == 2),
-                    color: const Color(0xFF121212),
-                    size: 26,
-                  ),
-                ),
-              ),
-            ),
-          ),
+          onHoldComplete: () => _handleUrgentHelpHold(currentUser),
         ),
         floatingActionButtonLocation:
             FloatingActionButtonLocation.centerDocked,
@@ -227,6 +235,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       _currentIndex = 1;
                       _caseEventTarget = event;
                       _editingCase = null;
+                      _lastCaseEventId = event.id;
                     });
                   },
                 )
@@ -271,10 +280,12 @@ class _HomeScreenState extends State<HomeScreen> {
                 )
               : CasesHubScreen(
                   key: const ValueKey('cases_hub'),
+                  initialEventId: _lastCaseEventId,
                   onOpenCaseForm: (event, existingCase) {
                     setState(() {
                       _caseEventTarget = event;
                       _editingCase = existingCase;
+                      _lastCaseEventId = event.id;
                     });
                   },
                 ),
@@ -365,6 +376,32 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ),
       ),
+    );
+  }
+
+  Future<void> _handleUrgentHelpHold(UserModel currentUser) async {
+    final helpAlertService = context.read<HelpAlertService?>();
+    if (helpAlertService == null) return;
+    final result = await helpAlertService.sendUrgentHelpAlert(currentUser);
+    if (!mounted) return;
+
+    if (!result.success || result.alert == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            result.errorMessage ?? 'No se pudo enviar la alerta de ayuda.',
+          ),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
+
+    await showHelpAlertSenderSheet(
+      context,
+      alert: result.alert!,
+      recipientCount: result.recipientCount,
+      alreadyActive: result.alreadyActive,
     );
   }
 }

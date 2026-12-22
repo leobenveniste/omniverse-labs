@@ -123,6 +123,11 @@ class UserModel {
       roles.contains(AppRoles.organizacion) ||
       roles.contains(AppRoles.produccion);
 
+  bool get canDeleteCases =>
+      isSuperAdmin ||
+      roles.contains(AppRoles.organizacion) ||
+      roles.contains(AppRoles.produccion);
+
   bool get canManageUsers => isSuperAdmin;
 
   bool get canCreateUsers =>
@@ -143,6 +148,7 @@ class UserModel {
     DateTime? birthDate,
     String? phone,
     String? instagram,
+    bool clearInstagram = false,
     String? photoUrl,
     bool clearPhoto = false,
     List<String>? roles,
@@ -166,7 +172,7 @@ class UserModel {
       documentNumber: documentNumber ?? this.documentNumber,
       birthDate: birthDate ?? this.birthDate,
       phone: phone ?? this.phone,
-      instagram: instagram ?? this.instagram,
+      instagram: clearInstagram ? null : (instagram ?? this.instagram),
       photoUrl: clearPhoto ? null : (photoUrl ?? this.photoUrl),
       roles: updatedRoles,
       region: region ?? this.region,

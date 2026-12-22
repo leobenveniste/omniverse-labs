@@ -20,8 +20,13 @@ android {
         applicationId = "com.omniverse.aura_launcher"
         minSdk = 29
         targetSdk = 36
-        versionCode = 2
-        versionName = "2.0.1"
+        versionCode = 77
+        versionName = "2.20.1"
+        buildConfigField(
+            "String",
+            "GOOGLE_HOME_OAUTH_CLIENT_ID",
+            "\"160361154519-dnnj7ng0973tbiuktjigpi1iao77ocrj.apps.googleusercontent.com\""
+        )
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -65,6 +70,24 @@ android {
         buildConfig = true
     }
 
+    bundle {
+        abi { enableSplit = true }
+        density { enableSplit = true }
+        language { enableSplit = true }
+    }
+
+    packaging {
+        resources {
+            excludes += setOf(
+                "META-INF/*.kotlin_module",
+                "META-INF/AL2.0",
+                "META-INF/LGPL2.1",
+                "DebugProbesKt.bin",
+                "kotlin-tooling-metadata.json"
+            )
+        }
+    }
+
     testOptions {
         unitTests.isReturnDefaultValues = true
     }
@@ -87,16 +110,17 @@ dependencies {
     implementation("androidx.compose.material3:material3:1.4.0-alpha14")
     implementation("androidx.compose.material:material-icons-extended")
 
-    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.1")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.11.0")
+    implementation("com.google.android.gms:play-services-home:17.12.0")
+    implementation("com.google.android.gms:play-services-home-types:17.12.0")
+    implementation("androidx.fragment:fragment:1.8.6")
     implementation("androidx.biometric:biometric:1.1.0")
-    implementation("androidx.camera:camera-core:1.4.2")
-    implementation("androidx.camera:camera-camera2:1.4.2")
-    implementation("androidx.camera:camera-lifecycle:1.4.2")
-    implementation("androidx.camera:camera-view:1.4.2")
-    implementation("com.google.mlkit:barcode-scanning:17.3.0")
+    implementation("androidx.health.connect:connect-client:1.1.0-rc01")
 
     testImplementation("junit:junit:4.13.2")
-    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.10.1")
+    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.11.0")
     testImplementation("org.json:json:20240303")
     debugImplementation("androidx.compose.ui:ui-tooling")
 }

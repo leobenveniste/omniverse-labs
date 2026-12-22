@@ -7,6 +7,7 @@ import 'storage_service.dart';
 import 'firestore_sync_service.dart';
 import 'auth_service.dart';
 import 'demo_data.dart';
+import 'drive_sync_service.dart';
 
 class CaseService extends ChangeNotifier {
   final StorageService _storage;
@@ -193,14 +194,37 @@ class CaseService extends ChangeNotifier {
     return true;
   }
 
+  /// Elimina una ficha de caso (solo SuperAdmin, Organización y Producción)
+  Future<bool> deleteCase(String caseId, UserModel currentUser) async {
+    if (!currentUser.canDeleteCases) return false;
+
+    if (isDemoMode) {
+      _demoCases.removeWhere((c) => c.id == caseId);
+      notifyListeners();
+      return true;
+    }
+
+    final initialLen = _cases.length;
+    _cases.removeWhere((c) => c.id == caseId);
+    if (_cases.length != initialLen) {
+      await _storage.saveCases(_cases);
+    }
+    await firestoreSync?.deleteCase(caseId);
+    notifyListeners();
+    return true;
+  }
+
   /// Marca casos como sincronizados con Google Drive
-  Future<void> markCasesAsSynced(String eventId) async {
+  Future<void> markCasesAsSynced(String eventId, {Set<String>? onlyIds}) async {
     final now = DateTime.now();
 
     if (isDemoMode) {
       for (int i = 0; i < _demoCases.length; i++) {
-        if (_demoCases[i].eventId == eventId && !_demoCases[i].isSyncedToDrive) {
-          _demoCases[i] = _demoCases[i].copyWith(
+        final c = _demoCases[i];
+        if (c.eventId == eventId &&
+            !c.isSyncedToDrive &&
+            (onlyIds == null || onlyIds.contains(c.id))) {
+          _demoCases[i] = c.copyWith(
             isSyncedToDrive: true,
             syncedAt: now,
           );
@@ -213,8 +237,11 @@ class CaseService extends ChangeNotifier {
     bool changed = false;
 
     for (int i = 0; i < _cases.length; i++) {
-      if (_cases[i].eventId == eventId && !_cases[i].isSyncedToDrive) {
-        _cases[i] = _cases[i].copyWith(
+      final c = _cases[i];
+      if (c.eventId == eventId &&
+          !c.isSyncedToDrive &&
+          (onlyIds == null || onlyIds.contains(c.id))) {
+        _cases[i] = c.copyWith(
           isSyncedToDrive: true,
           syncedAt: now,
         );
@@ -227,6 +254,39 @@ class CaseService extends ChangeNotifier {
       await _storage.saveCases(_cases);
       notifyListeners();
     }
+  }
+
+  /// Sincroniza las fichas de un evento con Google Drive (via Apps Script)
+  Future<DriveSyncResult> syncEventCasesToDrive(
+    EventModel event, {
+    bool onlyPending = false,
+  }) async {
+    final eventCases = getCasesForEvent(event.id);
+    final targetCases = onlyPending
+        ? eventCases.where((c) => !c.isSyncedToDrive).toList()
+        : eventCases;
+
+    if (targetCases.isEmpty) {
+      return DriveSyncResult(
+        success: true,
+        message: 'Todas las fichas del evento ya están sincronizadas con Drive.',
+        syncedCount: 0,
+      );
+    }
+
+    final result = await DriveSyncService.syncCasesToDrive(
+      event: event,
+      cases: targetCases,
+    );
+
+    if (result.success) {
+      await markCasesAsSynced(
+        event.id,
+        onlyIds: targetCases.map((c) => c.id).toSet(),
+      );
+    }
+
+    return result;
   }
 
   // --- BORRADORES TEMPORALES ---

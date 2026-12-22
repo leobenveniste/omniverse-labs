@@ -4,7 +4,10 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../../models/event_model.dart';
 import '../../models/case_model.dart';
+import '../../models/user_model.dart';
+import '../../services/auth_service.dart';
 import '../../services/case_service.dart';
+import '../../services/firestore_sync_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/app_header.dart';
 import '../../widgets/app_background.dart';
@@ -21,10 +24,99 @@ class EventCasesScreen extends StatefulWidget {
 
 class _EventCasesScreenState extends State<EventCasesScreen> {
   String _searchQuery = '';
+  bool _isSyncingDrive = false;
+  bool _isRefreshingCases = false;
+
+  Future<void> _refreshCases() async {
+    if (_isRefreshingCases) return;
+    setState(() => _isRefreshingCases = true);
+    HapticFeedback.lightImpact();
+
+    final firestoreSync = context.read<FirestoreSyncService?>();
+    final ok = firestoreSync != null ? await firestoreSync.refreshCases() : true;
+    if (!mounted) return;
+    setState(() => _isRefreshingCases = false);
+
+    final err = firestoreSync?.lastSyncError;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          ok
+              ? '✓ Fichas actualizadas desde la nube'
+              : '⚠️ Error al sincronizar fichas${err != null ? ': $err' : ''}',
+        ),
+        backgroundColor: ok ? AppTheme.emeraldDark : AppTheme.warningOrange,
+      ),
+    );
+  }
+
+  Future<void> _confirmAndDeleteCase(
+    CaseModel caseItem,
+    CaseService caseService,
+    UserModel currentUser,
+  ) async {
+    if (!currentUser.canDeleteCases) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Eliminar ficha de caso'),
+        content: const Text(
+          '¿Seguro que querés eliminar esta ficha? Se borrará de la app y de Firestore.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: AppTheme.errorRed),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Eliminar'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    HapticFeedback.mediumImpact();
+    final ok = await caseService.deleteCase(caseItem.id, currentUser);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          ok
+              ? 'Ficha de caso eliminada'
+              : 'No tenés permisos para eliminar esta ficha',
+        ),
+        backgroundColor: ok ? AppTheme.emeraldDark : AppTheme.errorRed,
+      ),
+    );
+  }
+
+  Future<void> _syncToDrive(BuildContext context, CaseService caseService) async {
+    if (_isSyncingDrive) return;
+    setState(() => _isSyncingDrive = true);
+    HapticFeedback.lightImpact();
+
+    final result = await caseService.syncEventCasesToDrive(widget.event);
+    if (!mounted) return;
+    setState(() => _isSyncingDrive = false);
+
+    ScaffoldMessenger.of(this.context).showSnackBar(
+      SnackBar(
+        content: Text(result.message),
+        backgroundColor:
+            result.success ? AppTheme.emeraldDark : AppTheme.errorRed,
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     final caseService = context.watch<CaseService>();
+    final currentUser = context.watch<AuthService>().currentUser;
+    final canAddCases = currentUser != null &&
+        widget.event.hasStarted &&
+        widget.event.isUserConfirmed(currentUser.id);
     final allCases = caseService.getCasesForEvent(widget.event.id);
 
     final filteredCases = allCases.where((c) {
@@ -49,22 +141,36 @@ class _EventCasesScreenState extends State<EventCasesScreen> {
         ),
         title: AppHeaderTitle(title: 'Casos: ${widget.event.name}'),
         actions: [
-          Tooltip(
-            message: 'Nueva Ficha de Caso',
-            child: FilledButton.icon(
-              style: AppTheme.headerActionButtonStyle(context),
-              icon: const Icon(Icons.add_rounded, size: 18),
-              label: const Text('Nueva Ficha'),
-              onPressed: () {
-                HapticFeedback.lightImpact();
-                Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => CaseFormScreen(event: widget.event),
-                  ),
-                );
-              },
-            ),
+          IconButton(
+            style: AppTheme.headerIconButtonStyle(context),
+            tooltip: 'Actualizar fichas',
+            onPressed: _isRefreshingCases ? null : _refreshCases,
+            icon: _isRefreshingCases
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.refresh_rounded, size: 20),
           ),
+          const SizedBox(width: 4),
+          if (canAddCases)
+            Tooltip(
+              message: 'Nueva Ficha de Caso',
+              child: FilledButton.icon(
+                style: AppTheme.headerActionButtonStyle(context),
+                icon: const Icon(Icons.add_rounded, size: 18),
+                label: const Text('Nueva Ficha'),
+                onPressed: () {
+                  HapticFeedback.lightImpact();
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => CaseFormScreen(event: widget.event),
+                    ),
+                  );
+                },
+              ),
+            ),
         ],
       ),
       body: AppBackground(
@@ -96,7 +202,7 @@ class _EventCasesScreenState extends State<EventCasesScreen> {
                   ),
                 ),
 
-                // Resumen rápido
+                // Resumen rápido y sincronización Drive
                 Padding(
                   padding:
                       const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
@@ -111,6 +217,27 @@ class _EventCasesScreenState extends State<EventCasesScreen> {
                           fontWeight: FontWeight.w700,
                         ),
                       ),
+                      if (allCases.isNotEmpty)
+                        TextButton.icon(
+                          onPressed: _isSyncingDrive
+                              ? null
+                              : () => _syncToDrive(context, caseService),
+                          icon: _isSyncingDrive
+                              ? const SizedBox(
+                                  width: 14,
+                                  height: 14,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                )
+                              : const Icon(Icons.add_to_drive_rounded, size: 16),
+                          label: Text(
+                            caseService.getPendingSyncCount(widget.event.id) > 0
+                                ? 'Subir a Drive (${caseService.getPendingSyncCount(widget.event.id)})'
+                                : 'Actualizar Drive',
+                            style: const TextStyle(fontSize: 12),
+                          ),
+                        ),
                     ],
                   ),
                 ),
@@ -146,13 +273,25 @@ class _EventCasesScreenState extends State<EventCasesScreen> {
                             ),
                           ),
                         )
-                      : ListView.builder(
-                          padding: const EdgeInsets.fromLTRB(16, 8, 16, 80),
-                          itemCount: filteredCases.length,
-                          itemBuilder: (context, index) {
+                      : RefreshIndicator(
+                          onRefresh: _refreshCases,
+                          child: ListView.builder(
+                            physics: const AlwaysScrollableScrollPhysics(),
+                            padding: const EdgeInsets.fromLTRB(16, 8, 16, 80),
+                            itemCount: filteredCases.length,
+                            itemBuilder: (context, index) {
                             final c = filteredCases[index];
                             return _CaseCard(
                               caseItem: c,
+                              isSyncing: _isSyncingDrive,
+                              onSyncTap: () => _syncToDrive(context, caseService),
+                              onDeleteTap: (currentUser?.canDeleteCases ?? false)
+                                  ? () => _confirmAndDeleteCase(
+                                        c,
+                                        caseService,
+                                        currentUser!,
+                                      )
+                                  : null,
                               onTap: () {
                                 HapticFeedback.selectionClick();
                                 Navigator.of(context).push(
@@ -166,6 +305,7 @@ class _EventCasesScreenState extends State<EventCasesScreen> {
                               },
                             );
                           },
+                          ),
                         ),
                 ),
               ],
@@ -179,10 +319,16 @@ class _EventCasesScreenState extends State<EventCasesScreen> {
 
 class _CaseCard extends StatelessWidget {
   final CaseModel caseItem;
+  final bool isSyncing;
+  final VoidCallback? onSyncTap;
+  final VoidCallback? onDeleteTap;
   final VoidCallback onTap;
 
   const _CaseCard({
     required this.caseItem,
+    this.isSyncing = false,
+    this.onSyncTap,
+    this.onDeleteTap,
     required this.onTap,
   });
 
@@ -230,10 +376,98 @@ class _CaseCard extends StatelessWidget {
                       ),
                     ],
                   ),
-                  Icon(
-                    Icons.chevron_right_rounded,
-                    size: 20,
-                    color: textSecondary,
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (caseItem.isSyncedToDrive)
+                        Tooltip(
+                          message: 'Sincronizado con Google Drive',
+                          child: Container(
+                            padding: const EdgeInsets.all(6),
+                            decoration: BoxDecoration(
+                              color:
+                                  AppTheme.emeraldDark.withValues(alpha: 0.14),
+                              borderRadius: BorderRadius.circular(8),
+                              border: Border.all(
+                                color: AppTheme.emeraldDark
+                                    .withValues(alpha: 0.4),
+                              ),
+                            ),
+                            child: const Icon(
+                              Icons.cloud_done_rounded,
+                              size: 16,
+                              color: AppTheme.emeraldDark,
+                            ),
+                          ),
+                        )
+                      else
+                        Tooltip(
+                          message:
+                              'Pendiente — tocar para sincronizar con Google Drive',
+                          child: InkWell(
+                            onTap: isSyncing ? null : onSyncTap,
+                            borderRadius: BorderRadius.circular(8),
+                            child: Container(
+                              padding: const EdgeInsets.all(6),
+                              decoration: BoxDecoration(
+                                color: AppTheme.warningOrange
+                                    .withValues(alpha: 0.14),
+                                borderRadius: BorderRadius.circular(8),
+                                border: Border.all(
+                                  color: AppTheme.warningOrange
+                                      .withValues(alpha: 0.45),
+                                ),
+                              ),
+                              child: isSyncing
+                                  ? const SizedBox(
+                                      width: 16,
+                                      height: 16,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                        color: AppTheme.warningOrange,
+                                      ),
+                                    )
+                                  : const Icon(
+                                      Icons.cloud_upload_rounded,
+                                      size: 16,
+                                      color: AppTheme.warningOrange,
+                                    ),
+                            ),
+                          ),
+                        ),
+                      if (onDeleteTap != null) ...[
+                        const SizedBox(width: 8),
+                        Tooltip(
+                          message: 'Eliminar ficha',
+                          child: InkWell(
+                            onTap: onDeleteTap,
+                            borderRadius: BorderRadius.circular(8),
+                            child: Container(
+                              padding: const EdgeInsets.all(6),
+                              decoration: BoxDecoration(
+                                color: AppTheme.errorRed.withValues(alpha: 0.14),
+                                borderRadius: BorderRadius.circular(8),
+                                border: Border.all(
+                                  color:
+                                      AppTheme.errorRed.withValues(alpha: 0.4),
+                                ),
+                              ),
+                              child: const Icon(
+                                Icons.delete_outline_rounded,
+                                size: 16,
+                                color: AppTheme.errorRed,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                      const SizedBox(width: 8),
+                      Icon(
+                        Icons.chevron_right_rounded,
+                        size: 20,
+                        color: textSecondary,
+                      ),
+                    ],
                   ),
                 ],
               ),

@@ -8,9 +8,11 @@ import '../../models/user_model.dart';
 import '../../services/auth_service.dart';
 import '../../services/event_service.dart';
 import '../../theme/app_theme.dart';
+import '../../utils/instagram_utils.dart';
 import '../../widgets/app_header.dart';
-import '../../widgets/motion_components.dart';
 import '../settings/settings_screen.dart';
+
+export '../../utils/instagram_utils.dart';
 
 class DonationUtils {
   static const String donationUrl =
@@ -28,47 +30,6 @@ class DonationUtils {
         ),
       );
     } catch (_) {}
-  }
-}
-
-class InstagramUtils {
-  static const String vueloControladoUrl =
-      'https://www.instagram.com/vuelocontrolado/';
-  static const String vueloControladoHandle = '@vuelocontrolado';
-
-  /// Limpia cualquier entrada (ej: '@usuario', 'usuario', 'https://instagram.com/usuario/?igsh=123')
-  /// y devuelve el handle limpio sin arroba.
-  static String cleanHandle(String? input) {
-    if (input == null) return '';
-    String clean = input.trim();
-    if (clean.isEmpty) return '';
-
-    // Si contiene URL completa o dominio de instagram
-    if (clean.contains('instagram.com/')) {
-      final uri =
-          Uri.tryParse(clean.startsWith('http') ? clean : 'https://$clean');
-      if (uri != null && uri.pathSegments.isNotEmpty) {
-        clean = uri.pathSegments.firstWhere(
-          (seg) => seg.trim().isNotEmpty,
-          orElse: () => '',
-        );
-      }
-    }
-
-    // Remover arrobas, espacios y slashes residuales
-    clean =
-        clean.replaceAll('@', '').replaceAll(' ', '').replaceAll('/', '').trim();
-
-    // Quitar parámetros de consulta si quedaron pegados
-    if (clean.contains('?')) {
-      clean = clean.split('?').first;
-    }
-    return clean;
-  }
-
-  static String buildProfileUrl(String cleanHandle) {
-    if (cleanHandle.isEmpty) return '';
-    return 'https://www.instagram.com/$cleanHandle/';
   }
 }
 
@@ -439,41 +400,32 @@ class _ProfileScreenState extends State<ProfileScreen> {
           const SizedBox(width: 8),
         ],
       ),
-      body: LayoutBuilder(
-        builder: (context, constraints) {
-          final availableWidth = constraints.maxWidth;
-          final qrSize =
-              ((availableWidth - 32 - 12) / 2 - 20).clamp(120.0, 180.0);
-
-          return SingleChildScrollView(
-            physics: const AlwaysScrollableScrollPhysics(
-              parent: BouncingScrollPhysics(),
-            ),
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 120),
-            child: Align(
-              alignment: Alignment.topCenter,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 520),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    _buildIdCard(context, user),
-                    const SizedBox(height: 16),
-                    _buildDualQrRow(
-                      context: context,
-                      userIgUrl: userIgUrl,
-                      instagramVueloUrl: instagramVueloUrl,
-                      cleanPersonalHandle: cleanPersonalHandle,
-                      qrSize: qrSize,
-                    ),
-                    const SizedBox(height: 16),
-                    _buildDonationActions(context),
-                  ],
+      body: SingleChildScrollView(
+        physics: const AlwaysScrollableScrollPhysics(
+          parent: BouncingScrollPhysics(),
+        ),
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 120),
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 520),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _buildIdCard(context, user),
+                const SizedBox(height: 16),
+                _buildQrButtonsRow(
+                  context: context,
+                  userIgUrl: userIgUrl,
+                  instagramVueloUrl: instagramVueloUrl,
+                  cleanPersonalHandle: cleanPersonalHandle,
                 ),
-              ),
+                const SizedBox(height: 12),
+                _buildDonationActions(context),
+              ],
             ),
-          );
-        },
+          ),
+        ),
       ),
     );
   }
@@ -485,12 +437,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
     return Row(
       children: [
         Expanded(
-          flex: 3,
           child: FilledButton.icon(
             style: FilledButton.styleFrom(
               backgroundColor: AppTheme.emeraldDark,
               foregroundColor: Colors.white,
-              padding: const EdgeInsets.symmetric(vertical: 14),
+              padding: const EdgeInsets.symmetric(vertical: 16),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(14),
               ),
@@ -508,10 +459,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
             ),
           ),
         ),
-        const SizedBox(width: 10),
-        Expanded(
-          flex: 2,
-          child: OutlinedButton.icon(
+        const SizedBox(width: 12),
+        Tooltip(
+          message: 'Compartir enlace de donación',
+          child: OutlinedButton(
             style: OutlinedButton.styleFrom(
               foregroundColor: AppTheme.textPrimaryColor(context),
               backgroundColor: isDark ? const Color(0xFF131A22) : Colors.white,
@@ -521,21 +472,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     : const Color(0xFFCBD5E1),
                 width: 1.5,
               ),
-              padding: const EdgeInsets.symmetric(vertical: 14),
+              minimumSize: const Size(52, 52),
+              padding: const EdgeInsets.all(16),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(14),
               ),
               elevation: 1,
             ),
             onPressed: () => DonationUtils.shareDonationLink(context),
-            icon: const Icon(Icons.share_rounded, size: 18),
-            label: const Text(
-              'Compartir',
-              style: TextStyle(
-                fontWeight: FontWeight.w700,
-                fontSize: 13,
-              ),
-            ),
+            child: const Icon(Icons.share_rounded, size: 20),
           ),
         ),
       ],
@@ -547,9 +492,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
     UserModel user,
   ) {
     final primary = AppTheme.primaryColor(context);
-    final textPrimary = AppTheme.textPrimaryColor(context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final theme = Theme.of(context);
+    final allEvents = context.watch<EventService>().events;
+    final attendanceCount = user.getAttendanceCount(allEvents);
 
     ImageProvider? avatarImage;
     if (user.photoUrl != null && user.photoUrl!.trim().isNotEmpty) {
@@ -568,7 +513,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       width: double.infinity,
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF131A22) : Colors.white,
-        borderRadius: BorderRadius.circular(28),
+        borderRadius: BorderRadius.circular(24),
         border: Border.all(
           color: primary.withValues(alpha: isDark ? 0.28 : 0.20),
           width: 1.5,
@@ -581,561 +526,237 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ),
         ],
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          // HERO PORTRAIT SUPERIOR CON BORDES CURVOS
-          ClipRRect(
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
-            child: Stack(
-              children: [
-                if (avatarImage != null)
-                  Image(
-                    image: avatarImage,
-                    width: double.infinity,
-                    height: 270,
-                    fit: BoxFit.cover,
-                  )
-                else
-                  Container(
-                    width: double.infinity,
-                    height: 230,
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                        colors: isDark
-                            ? [
-                                const Color(0xFF0F172A),
-                                const Color(0xFF1E293B),
-                                primary.withValues(alpha: 0.15),
-                              ]
-                            : [
-                                primary.withValues(alpha: 0.15),
-                                const Color(0xFFE2E8F0),
-                              ],
-                      ),
-                    ),
-                    child: Center(
-                      child: Container(
-                        padding: const EdgeInsets.all(4),
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          border: Border.all(color: primary, width: 3),
-                          boxShadow: [
-                            BoxShadow(
-                              color: primary.withValues(alpha: 0.3),
-                              blurRadius: 12,
-                            ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(24),
+        child: Stack(
+          children: [
+            if (avatarImage != null)
+              Image(
+                image: avatarImage,
+                width: double.infinity,
+                height: 240,
+                fit: BoxFit.cover,
+              )
+            else
+              Container(
+                width: double.infinity,
+                height: 200,
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: isDark
+                        ? [
+                            const Color(0xFF0F172A),
+                            const Color(0xFF1E293B),
+                            primary.withValues(alpha: 0.15),
+                          ]
+                        : [
+                            primary.withValues(alpha: 0.15),
+                            const Color(0xFFE2E8F0),
                           ],
-                        ),
-                        child: CircleAvatar(
-                          radius: 52,
-                          backgroundColor: primary.withValues(alpha: 0.2),
-                          child: Text(
-                            user.firstName.isNotEmpty
-                                ? user.firstName[0].toUpperCase()
-                                : '?',
-                            style: TextStyle(
-                              fontSize: 48,
-                              fontWeight: FontWeight.w900,
-                              color: primary,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
                   ),
-
-                // Gradiente inferior para legibilidad
-                Positioned.fill(
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [
-                          Colors.black.withValues(alpha: 0.35),
-                          Colors.transparent,
-                          Colors.black.withValues(alpha: 0.65),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.only(bottom: 24),
+                  child: Center(
+                    child: Container(
+                      padding: const EdgeInsets.all(4),
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        border: Border.all(color: primary, width: 3),
+                        boxShadow: [
+                          BoxShadow(
+                            color: primary.withValues(alpha: 0.3),
+                            blurRadius: 12,
+                          ),
                         ],
-                        stops: const [0.0, 0.5, 1.0],
+                      ),
+                      child: CircleAvatar(
+                        radius: 48,
+                        backgroundColor: primary.withValues(alpha: 0.2),
+                        child: Text(
+                          user.firstName.isNotEmpty
+                              ? user.firstName[0].toUpperCase()
+                              : '?',
+                          style: TextStyle(
+                            fontSize: 44,
+                            fontWeight: FontWeight.w900,
+                            color: primary,
+                          ),
+                        ),
                       ),
                     ),
                   ),
                 ),
-              ],
-            ),
-          ),
+              ),
 
-          // CUERPO DE LA TARJETA
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // Nombre en negrita + Badge verificado
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    Flexible(
-                      child: Text(
-                        user.fullName,
-                        style: TextStyle(
-                          fontSize: 22,
-                          fontWeight: FontWeight.w900,
-                          letterSpacing: -0.4,
-                          color: textPrimary,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+            // Gradiente inferior en negro para legibilidad de nombre y tag
+            Positioned.fill(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      Colors.transparent,
+                      Colors.black.withValues(alpha: 0.25),
+                      Colors.black.withValues(alpha: 0.80),
+                    ],
+                    stops: const [0.35, 0.65, 1.0],
+                  ),
+                ),
+              ),
+            ),
+
+            // Nombre + tag de asistencias superpuestos en la parte inferior
+            Positioned(
+              left: 16,
+              right: 16,
+              bottom: 16,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Expanded(
+                    child: Text(
+                      user.fullName,
+                      style: const TextStyle(
+                        fontSize: 22,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: -0.4,
+                        color: Colors.white,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.black.withValues(alpha: 0.55),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: Colors.white.withValues(alpha: 0.28),
+                        width: 1,
                       ),
                     ),
-                    const SizedBox(width: 8),
-                    const Icon(
-                      Icons.verified_rounded,
-                      color: AppTheme.neonGreen,
-                      size: 22,
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-
-                // Badges de Región y Asistencias a Eventos
-                Builder(
-                  builder: (ctx) {
-                    final allEvents = ctx.watch<EventService>().events;
-                    final attendanceCount = user.getAttendanceCount(allEvents);
-
-                    return Wrap(
-                      spacing: 8,
-                      runSpacing: 6,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
                       children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 4,
-                          ),
-                          decoration: BoxDecoration(
-                            color: primary.withValues(alpha: 0.14),
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(
-                              color: primary.withValues(alpha: 0.35),
-                              width: 1.2,
-                            ),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(Icons.place_outlined,
-                                  size: 14, color: primary),
-                              const SizedBox(width: 4),
-                              Text(
-                                user.region,
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w700,
-                                  color: primary,
-                                ),
-                              ),
-                            ],
-                          ),
+                        const Icon(
+                          Icons.event_available_rounded,
+                          size: 14,
+                          color: Colors.white,
                         ),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 4,
-                          ),
-                          decoration: BoxDecoration(
-                            color: theme.colorScheme.surfaceContainerHighest,
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(
-                              color: theme.colorScheme.outline
-                                  .withValues(alpha: 0.2),
-                              width: 1.2,
-                            ),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(Icons.event_available_rounded,
-                                  size: 14, color: textPrimary),
-                              const SizedBox(width: 4),
-                              Text(
-                                '$attendanceCount asistencias',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w700,
-                                  color: textPrimary,
-                                ),
-                              ),
-                            ],
+                        const SizedBox(width: 4),
+                        Text(
+                          '$attendanceCount asistencias',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: Colors.white,
                           ),
                         ),
                       ],
-                    );
-                  },
-                ),
-                const SizedBox(height: 14),
-
-                // Datos de Contacto
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 10,
-                  ),
-                  decoration: BoxDecoration(
-                    color: isDark
-                        ? const Color(0xFF0F151C)
-                        : const Color(0xFFF8FAFC),
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(
-                      color: theme.colorScheme.outline.withValues(alpha: 0.2),
                     ),
                   ),
-                  child: Row(
-                    children: [
-                      Icon(Icons.email_outlined, size: 16, color: primary),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Text(
-                          user.email,
-                          style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w500,
-                            color: textPrimary,
-                          ),
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
 
-  Widget _buildDualQrRow({
+  Widget _buildQrButtonsRow({
     required BuildContext context,
     required String userIgUrl,
     required String instagramVueloUrl,
     required String cleanPersonalHandle,
-    required double qrSize,
   }) {
     final hasPersonalIg = cleanPersonalHandle.isNotEmpty;
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
 
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Expanded(
-          child: hasPersonalIg
-              ? _buildQrCard(
-                  context: context,
-                  title: 'MI INSTAGRAM',
-                  data: userIgUrl,
-                  handle: '@$cleanPersonalHandle',
-                  icon: Icons.camera_alt_outlined,
-                  qrSize: qrSize,
-                  centerWidget: _buildInstagramLogoBadge(size: qrSize * 0.24),
-                  dialogCenterWidget: _buildInstagramLogoBadge(size: 54),
-                )
-              : _buildEmptyPersonalQrCard(
-                  context: context,
-                  qrSize: qrSize,
-                ),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: _buildQrCard(
-            context: context,
-            title: 'VUELO CONTROLADO',
-            data: instagramVueloUrl,
-            handle: InstagramUtils.vueloControladoHandle,
-            icon: Icons.flight_takeoff_rounded,
-            qrSize: qrSize,
-            centerWidget: _buildVueloLogoBadge(size: qrSize * 0.24),
-            dialogCenterWidget: _buildVueloLogoBadge(size: 54),
+    ButtonStyle qrButtonStyle() => OutlinedButton.styleFrom(
+          foregroundColor: AppTheme.textPrimaryColor(context),
+          backgroundColor: isDark ? const Color(0xFF131A22) : Colors.white,
+          side: BorderSide(
+            color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1),
+            width: 1.5,
           ),
-        ),
-      ],
-    );
-  }
+          padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 12),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+          ),
+          elevation: 1,
+        );
 
-  Widget _buildEmptyPersonalQrCard({
-    required BuildContext context,
-    required double qrSize,
-  }) {
-    final primary = AppTheme.primaryColor(context);
-
-    return PressableScale(
-      onTap: () {
+    final vueloButton = OutlinedButton.icon(
+      style: qrButtonStyle(),
+      onPressed: () {
         HapticFeedback.lightImpact();
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: const Text(
-              'Configura tu usuario de Instagram en Ajustes > Mi Perfil',
-            ),
-            behavior: SnackBarBehavior.floating,
-            duration: const Duration(seconds: 3),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-            ),
-          ),
+        _showFullscreenQrDialog(
+          context: context,
+          title: 'VUELO CONTROLADO',
+          data: instagramVueloUrl,
+          handle: InstagramUtils.vueloControladoHandle,
+          icon: Icons.flight_takeoff_rounded,
+          centerWidget: _buildVueloLogoBadge(size: 54),
         );
       },
-      targetScale: 0.96,
-      child: Material(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        elevation: 2,
-        shadowColor: Colors.black.withValues(alpha: 0.14),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(
-              color: primary.withValues(alpha: 0.28),
-              width: 1.5,
-            ),
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              const Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(
-                    Icons.camera_alt_outlined,
-                    size: 14,
-                    color: AppTheme.emeraldDark,
-                  ),
-                  SizedBox(width: 5),
-                  Flexible(
-                    child: Text(
-                      'MI INSTAGRAM',
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w900,
-                        color: Color(0xFF111827),
-                        letterSpacing: 0.5,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              Container(
-                width: qrSize,
-                height: qrSize,
-                decoration: BoxDecoration(
-                  color: const Color(0xFFF9FAFB),
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(
-                    color: const Color(0xFFE5E7EB),
-                  ),
-                ),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(10),
-                      decoration: const BoxDecoration(
-                        color: Color(0xFFF3F4F6),
-                        shape: BoxShape.circle,
-                      ),
-                      child: const Icon(
-                        Icons.qr_code_2_rounded,
-                        size: 28,
-                        color: Color(0xFF9CA3AF),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    const Text(
-                      'Sin configurar',
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w800,
-                        color: Color(0xFF374151),
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    const Padding(
-                      padding: EdgeInsets.symmetric(horizontal: 8),
-                      child: Text(
-                        'Configúralo en Ajustes',
-                        style: TextStyle(
-                          fontSize: 10,
-                          fontWeight: FontWeight.w500,
-                          color: Color(0xFF6B7280),
-                        ),
-                        textAlign: TextAlign.center,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 10),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFF3F4F6),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: const Text(
-                  '@sin_configurar',
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w800,
-                    color: Color(0xFF6B7280),
-                  ),
-                  textAlign: TextAlign.center,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-            ],
-          ),
+      icon: const Icon(Icons.qr_code_2_rounded, size: 20),
+      label: Text(
+        hasPersonalIg ? 'QR Vuelo' : 'Mostrar QR Vuelo Controlado',
+        style: const TextStyle(
+          fontWeight: FontWeight.w700,
+          fontSize: 13,
         ),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
       ),
     );
-  }
 
-  Widget _buildQrCard({
-    required BuildContext context,
-    required String title,
-    required String data,
-    required String handle,
-    required IconData icon,
-    required double qrSize,
-    required Widget centerWidget,
-    required Widget dialogCenterWidget,
-  }) {
-    final primary = AppTheme.primaryColor(context);
+    if (!hasPersonalIg) {
+      return SizedBox(width: double.infinity, child: vueloButton);
+    }
 
-    return PressableScale(
-      onTap: () => _showFullscreenQrDialog(
-        context: context,
-        title: title,
-        data: data,
-        handle: handle,
-        icon: icon,
-        centerWidget: dialogCenterWidget,
-      ),
-      targetScale: 0.95,
-      child: Material(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        elevation: 2,
-        shadowColor: Colors.black.withValues(alpha: 0.14),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(
-              color: primary.withValues(alpha: 0.28),
-              width: 1.5,
-            ),
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(icon, size: 14, color: AppTheme.emeraldDark),
-                  const SizedBox(width: 5),
-                  Flexible(
-                    child: Text(
-                      title,
-                      style: const TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w900,
-                        color: Color(0xFF111827),
-                        letterSpacing: 0.5,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                  const SizedBox(width: 4),
-                  const Tooltip(
-                    message: 'Ampliar QR',
-                    child: Icon(
-                      Icons.fullscreen_rounded,
-                      size: 16,
-                      color: Color(0xFF6B7280),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              Stack(
-                alignment: Alignment.center,
-                children: [
-                  QrImageView(
-                    data: data,
-                    version: QrVersions.auto,
-                    errorCorrectionLevel: QrErrorCorrectLevel.H,
-                    size: qrSize,
-                    padding: EdgeInsets.zero,
-                    eyeStyle: const QrEyeStyle(
-                      eyeShape: QrEyeShape.square,
-                      color: Color(0xFF000000),
-                    ),
-                    dataModuleStyle: const QrDataModuleStyle(
-                      dataModuleShape: QrDataModuleShape.square,
-                      color: Color(0xFF000000),
-                    ),
-                  ),
-                  Container(
-                    width: qrSize * 0.24,
-                    height: qrSize * 0.24,
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      shape: BoxShape.circle,
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.16),
-                          blurRadius: 4,
-                        ),
-                      ],
-                    ),
-                    padding: const EdgeInsets.all(2),
-                    child: centerWidget,
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(
-                  color: AppTheme.emeraldDark.withValues(alpha: 0.08),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Text(
-                  handle,
-                  style: const TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w900,
-                    color: AppTheme.emeraldDark,
-                  ),
-                  textAlign: TextAlign.center,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-            ],
-          ),
+    final personalButton = OutlinedButton.icon(
+      style: qrButtonStyle(),
+      onPressed: () {
+        HapticFeedback.lightImpact();
+        _showFullscreenQrDialog(
+          context: context,
+          title: 'MI INSTAGRAM',
+          data: userIgUrl,
+          handle: '@$cleanPersonalHandle',
+          icon: Icons.camera_alt_outlined,
+          centerWidget: _buildInstagramLogoBadge(size: 54),
+        );
+      },
+      icon: const Icon(Icons.qr_code_2_rounded, size: 20),
+      label: const Text(
+        'QR Mi Instagram',
+        style: TextStyle(
+          fontWeight: FontWeight.w700,
+          fontSize: 13,
         ),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
       ),
+    );
+
+    return Row(
+      children: [
+        Expanded(child: personalButton),
+        const SizedBox(width: 12),
+        Expanded(child: vueloButton),
+      ],
     );
   }
 }

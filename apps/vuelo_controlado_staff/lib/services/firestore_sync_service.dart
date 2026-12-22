@@ -22,6 +22,8 @@ class FirestoreSyncService {
   bool Function()? isDemoMode;
 
   bool _initialized = false;
+  final Set<String> _retryingCaseIds = {};
+  String? lastSyncError;
 
   FirestoreSyncService(
     this._storage, {
@@ -166,27 +168,26 @@ class FirestoreSyncService {
         if (isDemoMode?.call() == true) return;
         final localCases = _storage.loadCases();
         final caseMap = {for (var c in localCases) c.id: c};
+        final syncedIds = _storage.loadSyncedCaseIds();
         bool changed = false;
+        bool syncedIdsChanged = false;
 
-        // 1. Procesar eliminaciones remotas
-        for (final change in snapshot.docChanges) {
-          if (change.type == DocumentChangeType.removed) {
-            if (caseMap.containsKey(change.doc.id)) {
-              caseMap.remove(change.doc.id);
-              changed = true;
-            }
-          }
-        }
-
-        // 2. Procesar inserciones y actualizaciones
+        // 1. Procesar inserciones y actualizaciones remotas.
+        final remoteIds = <String>{};
         for (final doc in snapshot.docs) {
+          remoteIds.add(doc.id);
+          if (!doc.metadata.hasPendingWrites && !syncedIds.contains(doc.id)) {
+            syncedIds.add(doc.id);
+            syncedIdsChanged = true;
+          }
           try {
             final data = Map<String, dynamic>.from(doc.data());
             data['id'] = doc.id;
             final cc = CaseModel.fromJson(data);
             final existing = caseMap[cc.id];
             if (existing == null ||
-                jsonEncode(existing.toJson()) != jsonEncode(cc.toJson())) {
+                (!doc.metadata.hasPendingWrites &&
+                    jsonEncode(existing.toJson()) != jsonEncode(cc.toJson()))) {
               caseMap[cc.id] = cc;
               changed = true;
             }
@@ -195,7 +196,35 @@ class FirestoreSyncService {
           }
         }
 
-        if (changed || localCases.length != caseMap.length) {
+        // 2. Si el snapshot viene del servidor:
+        //    - Si ya estaba sincronizado antes y fue eliminado en el servidor, borrarlo localmente.
+        //    - Si nunca se sincronizó (es local pendiente), conservarlo y reintentar subirlo.
+        if (!snapshot.metadata.isFromCache) {
+          for (final localCase in localCases) {
+            if (!remoteIds.contains(localCase.id) &&
+                !localCase.id.startsWith('demo_')) {
+              if (syncedIds.contains(localCase.id)) {
+                caseMap.remove(localCase.id);
+                syncedIds.remove(localCase.id);
+                changed = true;
+                syncedIdsChanged = true;
+              } else if (!_retryingCaseIds.contains(localCase.id)) {
+                _retryingCaseIds.add(localCase.id);
+                unawaited(
+                  syncCase(localCase).whenComplete(() {
+                    _retryingCaseIds.remove(localCase.id);
+                  }),
+                );
+              }
+            }
+          }
+        }
+
+        if (syncedIdsChanged) {
+          await _storage.saveSyncedCaseIds(syncedIds);
+        }
+
+        if (changed) {
           final merged = caseMap.values.toList()
             ..sort((a, b) => b.timestamp.compareTo(a.timestamp));
           await _storage.saveCases(merged);
@@ -281,9 +310,95 @@ class FirestoreSyncService {
           .collection('cases')
           .doc(caseItem.id)
           .set(caseItem.toJson(), SetOptions(merge: true));
+      final syncedIds = _storage.loadSyncedCaseIds();
+      if (syncedIds.add(caseItem.id)) {
+        await _storage.saveSyncedCaseIds(syncedIds);
+      }
+      lastSyncError = null;
       return true;
     } catch (e) {
+      lastSyncError = e.toString();
       debugPrint('Error syncCase to Firestore: $e');
+      return false;
+    }
+  }
+
+  Future<bool> deleteCase(String caseId) async {
+    if (isDemoMode?.call() == true || caseId.startsWith('demo_')) {
+      return true;
+    }
+    try {
+      await _firestore.collection('cases').doc(caseId).delete();
+      final syncedIds = _storage.loadSyncedCaseIds();
+      if (syncedIds.remove(caseId)) {
+        await _storage.saveSyncedCaseIds(syncedIds);
+      }
+      lastSyncError = null;
+      return true;
+    } catch (e) {
+      lastSyncError = e.toString();
+      debugPrint('Error deleteCase in Firestore: $e');
+      return false;
+    }
+  }
+
+  /// Fuerza la sincronización de casos: sube pendientes locales y descarga todos los de Firestore
+  Future<bool> refreshCases() async {
+    if (isDemoMode?.call() == true) return true;
+    try {
+      bool allSent = true;
+      final localCases = _storage.loadCases();
+      for (final c in localCases) {
+        if (!c.id.startsWith('demo_')) {
+          final ok = await syncCase(c);
+          if (!ok) allSent = false;
+        }
+      }
+
+      final casesSnap = await _firestore
+          .collection('cases')
+          .get(const GetOptions(source: Source.server))
+          .catchError((_) => _firestore.collection('cases').get());
+
+      final caseMap = {for (var c in _storage.loadCases()) c.id: c};
+      final syncedIds = _storage.loadSyncedCaseIds();
+      final remoteIds = <String>{};
+      for (final doc in casesSnap.docs) {
+        remoteIds.add(doc.id);
+        syncedIds.add(doc.id);
+        try {
+          final data = Map<String, dynamic>.from(doc.data());
+          data['id'] = doc.id;
+          final cc = CaseModel.fromJson(data);
+          caseMap[cc.id] = cc;
+        } catch (e) {
+          debugPrint('Error parseando caso en refreshCases (${doc.id}): $e');
+        }
+      }
+
+      if (!casesSnap.metadata.isFromCache) {
+        final toRemove = <String>[];
+        for (final id in caseMap.keys) {
+          if (!remoteIds.contains(id) &&
+              !id.startsWith('demo_') &&
+              syncedIds.contains(id)) {
+            toRemove.add(id);
+          }
+        }
+        for (final id in toRemove) {
+          caseMap.remove(id);
+          syncedIds.remove(id);
+        }
+      }
+      await _storage.saveSyncedCaseIds(syncedIds);
+
+      final merged = caseMap.values.toList()
+        ..sort((a, b) => b.timestamp.compareTo(a.timestamp));
+      await _storage.saveCases(merged);
+      onCasesUpdated?.call();
+      return allSent;
+    } catch (e) {
+      debugPrint('Error en refreshCases: $e');
       return false;
     }
   }

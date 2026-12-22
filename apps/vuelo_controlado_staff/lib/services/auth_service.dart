@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
 import '../models/user_model.dart';
+import '../utils/instagram_utils.dart';
 import 'storage_service.dart';
 import 'firestore_sync_service.dart';
 import 'demo_data.dart';
@@ -199,10 +200,9 @@ class AuthService extends ChangeNotifier {
     final cleanLast = lastName.trim();
     final cleanEmail = email.trim().toLowerCase();
     final cleanPhone = phone.trim();
-    String? cleanIg = instagram?.trim();
-    if (cleanIg != null && cleanIg.startsWith('@')) {
-      cleanIg = cleanIg.substring(1);
-    }
+    final bool hasInstagramParam = instagram != null;
+    final String cleanIg =
+        hasInstagramParam ? InstagramUtils.cleanHandle(instagram) : '';
 
     if (isDemoMode) {
       final updated = _currentUser!.copyWith(
@@ -210,7 +210,8 @@ class AuthService extends ChangeNotifier {
         lastName: cleanLast.isNotEmpty ? cleanLast : _currentUser!.lastName,
         email: cleanEmail.isNotEmpty ? cleanEmail : _currentUser!.email,
         phone: cleanPhone.isNotEmpty ? cleanPhone : _currentUser!.phone,
-        instagram: cleanIg,
+        instagram: hasInstagramParam && cleanIg.isNotEmpty ? cleanIg : null,
+        clearInstagram: hasInstagramParam && cleanIg.isEmpty,
         photoUrl: photoUrl ?? _currentUser!.photoUrl,
       );
       _currentUser = updated;
@@ -227,7 +228,8 @@ class AuthService extends ChangeNotifier {
       lastName: cleanLast.isNotEmpty ? cleanLast : _currentUser!.lastName,
       email: cleanEmail.isNotEmpty ? cleanEmail : _currentUser!.email,
       phone: cleanPhone.isNotEmpty ? cleanPhone : _currentUser!.phone,
-      instagram: cleanIg,
+      instagram: hasInstagramParam && cleanIg.isNotEmpty ? cleanIg : null,
+      clearInstagram: hasInstagramParam && cleanIg.isEmpty,
       photoUrl: photoUrl ?? _currentUser!.photoUrl,
     );
 
@@ -422,7 +424,10 @@ class AuthService extends ChangeNotifier {
       if (index == -1) return false;
       final isRemovingPhoto =
           updatedUser.photoUrl == null || updatedUser.photoUrl!.trim().isEmpty;
+      final cleanIg = InstagramUtils.cleanHandle(updatedUser.instagram);
       final normalizedUser = updatedUser.copyWith(
+        instagram: cleanIg.isNotEmpty ? cleanIg : null,
+        clearInstagram: cleanIg.isEmpty,
         photoUrl: isRemovingPhoto ? null : updatedUser.photoUrl!.trim(),
         clearPhoto: isRemovingPhoto,
       );
@@ -439,7 +444,10 @@ class AuthService extends ChangeNotifier {
 
     final isRemovingPhoto =
         updatedUser.photoUrl == null || updatedUser.photoUrl!.trim().isEmpty;
+    final cleanIg = InstagramUtils.cleanHandle(updatedUser.instagram);
     final normalizedUser = updatedUser.copyWith(
+      instagram: cleanIg.isNotEmpty ? cleanIg : null,
+      clearInstagram: cleanIg.isEmpty,
       photoUrl: isRemovingPhoto ? null : updatedUser.photoUrl!.trim(),
       clearPhoto: isRemovingPhoto,
     );
@@ -494,6 +502,9 @@ class AuthService extends ChangeNotifier {
             ? roles
             : [AppRoles.miembro, ...roles];
       }
+      final bool hasInstagramParam = instagram != null;
+      final String cleanIg =
+          hasInstagramParam ? InstagramUtils.cleanHandle(instagram) : '';
       final updated = existing.copyWith(
         firstName: firstName.trim(),
         lastName: lastName.trim(),
@@ -502,7 +513,8 @@ class AuthService extends ChangeNotifier {
         documentNumber: cleanDoc,
         password: passwordToSet,
         phone: phone.trim(),
-        instagram: instagram?.trim(),
+        instagram: hasInstagramParam && cleanIg.isNotEmpty ? cleanIg : null,
+        clearInstagram: hasInstagramParam && cleanIg.isEmpty,
         birthDate: birthDate ?? existing.birthDate,
         photoUrl: photoUrl ?? existing.photoUrl,
         roles: cleanRoles,
@@ -554,6 +566,9 @@ class AuthService extends ChangeNotifier {
           : [AppRoles.miembro, ...roles];
     }
 
+    final bool hasInstagramParam = instagram != null;
+    final String cleanIg =
+        hasInstagramParam ? InstagramUtils.cleanHandle(instagram) : '';
     final updated = existing.copyWith(
       firstName: firstName.trim(),
       lastName: lastName.trim(),
@@ -562,7 +577,8 @@ class AuthService extends ChangeNotifier {
       documentNumber: cleanDoc,
       password: passwordToSet,
       phone: phone.trim(),
-      instagram: instagram?.trim(),
+      instagram: hasInstagramParam && cleanIg.isNotEmpty ? cleanIg : null,
+      clearInstagram: hasInstagramParam && cleanIg.isEmpty,
       birthDate: birthDate ?? existing.birthDate,
       photoUrl: photoUrl ?? existing.photoUrl,
       roles: cleanRoles,

@@ -1708,8 +1708,11 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                     const SizedBox(height: 16),
                   ],
 
-                  // SECCIÓN: FICHAS DE CASOS (Solo si el evento ya empezó o ya tiene casos)
-                  if (isStarted || cases.isNotEmpty) ...[
+                  // SECCIÓN: FICHAS DE CASOS (Solo staff confirmado si el evento ya empezó, o si ya tiene casos)
+                  if ((isStarted &&
+                          currentUser != null &&
+                          event.isUserConfirmed(currentUser.id)) ||
+                      cases.isNotEmpty) ...[
                     Text(
                       'Fichas de Caso (Reducción de Daños)',
                       style: TextStyle(
@@ -1726,25 +1729,31 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            ElevatedButton.icon(
-                              icon: const Icon(Icons.assignment_add),
-                              label: const Text('NUEVA FICHA DE CASO'),
-                              onPressed: () {
-                                HapticFeedback.lightImpact();
-                                if (widget.onOpenCaseForm != null) {
-                                  widget.onOpenCaseForm!(event);
-                                } else {
-                                  Navigator.of(context).push(
-                                    MaterialPageRoute(
-                                      builder: (_) =>
-                                          CaseFormScreen(event: event),
-                                    ),
-                                  );
-                                }
-                              },
-                            ),
+                            if (isStarted &&
+                                currentUser != null &&
+                                event.isUserConfirmed(currentUser.id))
+                              ElevatedButton.icon(
+                                icon: const Icon(Icons.assignment_add),
+                                label: const Text('NUEVA FICHA DE CASO'),
+                                onPressed: () {
+                                  HapticFeedback.lightImpact();
+                                  if (widget.onOpenCaseForm != null) {
+                                    widget.onOpenCaseForm!(event);
+                                  } else {
+                                    Navigator.of(context).push(
+                                      MaterialPageRoute(
+                                        builder: (_) =>
+                                            CaseFormScreen(event: event),
+                                      ),
+                                    );
+                                  }
+                                },
+                              ),
                             if (cases.isNotEmpty) ...[
-                              const SizedBox(height: 12),
+                              if (isStarted &&
+                                  currentUser != null &&
+                                  event.isUserConfirmed(currentUser.id))
+                                const SizedBox(height: 12),
                               OutlinedButton.icon(
                                 icon: const Icon(Icons.list_alt_rounded, size: 18),
                                 label: Text('Ver Casos (${cases.length})'),
@@ -1999,7 +2008,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                                                     const SizedBox(width: 4),
                                                     Flexible(
                                                       child: Text(
-                                                        'En pareja con $partnerName',
+                                                        partnerName ?? '',
                                                         style: const TextStyle(
                                                           fontSize: 12,
                                                           fontWeight: FontWeight.w700,
@@ -2022,113 +2031,181 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                                             ],
                                           ),
                                         ),
-                                        if (member.phone.trim().isNotEmpty)
-                                          Tooltip(
-                                            message: 'Enviar WhatsApp',
-                                            child: IconButton(
-                                              icon: const WhatsAppIcon(size: 18),
-                                              visualDensity: VisualDensity.compact,
-                                              onPressed: () {
-                                                HapticFeedback.lightImpact();
-                                                _launchWhatsApp(member.phone);
-                                              },
-                                            ),
-                                          ),
-                                        if (canManagePairs) ...[
-                                          if (hasPair)
-                                            IconButton(
-                                              icon: const Icon(
-                                                Icons.link_off_rounded,
-                                                size: 18,
-                                                color: AppTheme.errorRed,
+                                          if (member.phone.trim().isNotEmpty ||
+                                              (canManagePairs &&
+                                                  (hasPair || unassignedCount >= 2)) ||
+                                              canManageStaff)
+                                            PopupMenuButton<String>(
+                                              tooltip: 'Acciones',
+                                              icon: Icon(
+                                                Icons.more_vert_rounded,
+                                                size: 20,
+                                                color: textSecondary,
                                               ),
-                                              tooltip: 'Desvincular pareja',
-                                              onPressed: () async {
+                                              padding: EdgeInsets.zero,
+                                              constraints: const BoxConstraints(
+                                                minWidth: 36,
+                                                minHeight: 36,
+                                              ),
+                                              onSelected: (action) async {
                                                 HapticFeedback.lightImpact();
-                                                final confirm = await showDialog<bool>(
-                                                  context: context,
-                                                  builder: (ctx) => AlertDialog(
-                                                    title: const Text('Desvincular Pareja'),
-                                                    content: Text(
-                                                      '¿Desvincular la pareja entre ${pair.user1Name} y ${pair.user2Name}?',
-                                                    ),
-                                                    actions: [
-                                                      TextButton(
-                                                        onPressed: () =>
-                                                            Navigator.of(ctx).pop(false),
-                                                        child: const Text('Cancelar'),
+                                                if (action == 'whatsapp') {
+                                                  _launchWhatsApp(member.phone);
+                                                } else if (action == 'unlink_pair' &&
+                                                    pair != null &&
+                                                    currentUser != null) {
+                                                  final confirm =
+                                                      await showDialog<bool>(
+                                                    context: context,
+                                                    builder: (ctx) => AlertDialog(
+                                                      title: const Text(
+                                                        'Desvincular Pareja',
                                                       ),
-                                                      FilledButton(
-                                                        style: FilledButton.styleFrom(
-                                                          backgroundColor: AppTheme.errorRed,
+                                                      content: Text(
+                                                        '¿Desvincular la pareja entre ${pair.user1Name} y ${pair.user2Name}?',
+                                                      ),
+                                                      actions: [
+                                                        TextButton(
+                                                          onPressed: () =>
+                                                              Navigator.of(ctx)
+                                                                  .pop(false),
+                                                          child: const Text(
+                                                            'Cancelar',
+                                                          ),
                                                         ),
-                                                        onPressed: () =>
-                                                            Navigator.of(ctx).pop(true),
-                                                        child: const Text('Desvincular'),
-                                                      ),
-                                                    ],
-                                                  ),
-                                                );
-
-                                                if (confirm == true && context.mounted) {
-                                                  final ok = await eventService.removeEventPair(
-                                                    eventId: event.id,
-                                                    pairId: pair.id,
-                                                    currentUser: currentUser,
+                                                        FilledButton(
+                                                          style: FilledButton
+                                                              .styleFrom(
+                                                            backgroundColor:
+                                                                AppTheme.errorRed,
+                                                          ),
+                                                          onPressed: () =>
+                                                              Navigator.of(ctx)
+                                                                  .pop(true),
+                                                          child: const Text(
+                                                            'Desvincular',
+                                                          ),
+                                                        ),
+                                                      ],
+                                                    ),
                                                   );
-                                                  if (ok && context.mounted) {
-                                                    ScaffoldMessenger.of(context).showSnackBar(
-                                                      const SnackBar(
-                                                        content: Text('✓ Pareja desvinculada.'),
-                                                        backgroundColor: AppTheme.neonGreen,
-                                                      ),
+
+                                                  if (confirm == true &&
+                                                      context.mounted) {
+                                                    final ok = await eventService
+                                                        .removeEventPair(
+                                                      eventId: event.id,
+                                                      pairId: pair.id,
+                                                      currentUser: currentUser,
                                                     );
+                                                    if (ok && context.mounted) {
+                                                      ScaffoldMessenger.of(
+                                                        context,
+                                                      ).showSnackBar(
+                                                        const SnackBar(
+                                                          content: Text(
+                                                            '✓ Pareja desvinculada.',
+                                                          ),
+                                                          backgroundColor:
+                                                              AppTheme.neonGreen,
+                                                        ),
+                                                      );
+                                                    }
                                                   }
+                                                } else if (action ==
+                                                        'assign_pair' &&
+                                                    currentUser != null) {
+                                                  _showAddPairDialog(
+                                                    context,
+                                                    event,
+                                                    confirmedUsers,
+                                                    currentUser,
+                                                    preselectedUserId: member.id,
+                                                  );
+                                                } else if (action == 'remove' &&
+                                                    currentUser != null) {
+                                                  _confirmRemoveStaffMember(
+                                                    event,
+                                                    member,
+                                                    currentUser,
+                                                  );
                                                 }
                                               },
-                                            )
-                                          else if (unassignedCount >= 2)
-                                            TextButton.icon(
-                                              style: TextButton.styleFrom(
-                                                padding: const EdgeInsets.symmetric(
-                                                  horizontal: 8,
-                                                  vertical: 4,
-                                                ),
-                                                minimumSize: Size.zero,
-                                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                                                foregroundColor: primary,
-                                              ),
-                                              icon: const Icon(Icons.add_link_rounded, size: 15),
-                                              label: const Text(
-                                                'Asignar',
-                                                style: TextStyle(
-                                                  fontSize: 12,
-                                                  fontWeight: FontWeight.w700,
-                                                ),
-                                              ),
-                                              onPressed: () => _showAddPairDialog(
-                                                context,
-                                                event,
-                                                confirmedUsers,
-                                                currentUser,
-                                                preselectedUserId: member.id,
-                                              ),
+                                              itemBuilder: (ctx) => [
+                                                if (member.phone.trim().isNotEmpty)
+                                                  const PopupMenuItem<String>(
+                                                    value: 'whatsapp',
+                                                    child: Row(
+                                                      children: [
+                                                        WhatsAppIcon(size: 18),
+                                                        SizedBox(width: 12),
+                                                        Text('Enviar WhatsApp'),
+                                                      ],
+                                                    ),
+                                                  ),
+                                                if (canManagePairs && hasPair)
+                                                  const PopupMenuItem<String>(
+                                                    value: 'unlink_pair',
+                                                    child: Row(
+                                                      children: [
+                                                        Icon(
+                                                          Icons.link_off_rounded,
+                                                          size: 18,
+                                                          color: AppTheme.errorRed,
+                                                        ),
+                                                        SizedBox(width: 12),
+                                                        Text(
+                                                          'Desvincular pareja',
+                                                          style: TextStyle(
+                                                            color:
+                                                                AppTheme.errorRed,
+                                                          ),
+                                                        ),
+                                                      ],
+                                                    ),
+                                                  )
+                                                else if (canManagePairs &&
+                                                    unassignedCount >= 2)
+                                                  PopupMenuItem<String>(
+                                                    value: 'assign_pair',
+                                                    child: Row(
+                                                      children: [
+                                                        Icon(
+                                                          Icons.add_link_rounded,
+                                                          size: 18,
+                                                          color: primary,
+                                                        ),
+                                                        const SizedBox(width: 12),
+                                                        const Text(
+                                                          'Asignar pareja',
+                                                        ),
+                                                      ],
+                                                    ),
+                                                  ),
+                                                if (canManageStaff)
+                                                  const PopupMenuItem<String>(
+                                                    value: 'remove',
+                                                    child: Row(
+                                                      children: [
+                                                        Icon(
+                                                          Icons
+                                                              .person_remove_outlined,
+                                                          size: 18,
+                                                          color: AppTheme.errorRed,
+                                                        ),
+                                                        SizedBox(width: 12),
+                                                        Text(
+                                                          'Sacar del evento',
+                                                          style: TextStyle(
+                                                            color:
+                                                                AppTheme.errorRed,
+                                                          ),
+                                                        ),
+                                                      ],
+                                                    ),
+                                                  ),
+                                              ],
                                             ),
-                                        ],
-                                        if (canManageStaff)
-                                          IconButton(
-                                            icon: const Icon(
-                                              Icons.person_remove_outlined,
-                                              size: 18,
-                                              color: AppTheme.errorRed,
-                                            ),
-                                            tooltip: 'Sacar del evento',
-                                            onPressed: () => _confirmRemoveStaffMember(
-                                              event,
-                                              member,
-                                              currentUser,
-                                            ),
-                                          ),
                                       ],
                                     ),
                                   );
@@ -2266,36 +2343,35 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                                           ),
                                         ),
                                         if (member.phone.trim().isNotEmpty)
-                                          Tooltip(
-                                            message: 'Enviar WhatsApp',
-                                            child: IconButton(
-                                              icon: const WhatsAppIcon(size: 18),
-                                              visualDensity: VisualDensity.compact,
-                                              onPressed: () {
-                                                HapticFeedback.lightImpact();
-                                                _launchWhatsApp(member.phone);
-                                              },
+                                          IconButton(
+                                            icon: const WhatsAppIcon(size: 18),
+                                            tooltip: 'Enviar WhatsApp',
+                                            visualDensity: VisualDensity.compact,
+                                            padding: EdgeInsets.zero,
+                                            constraints: const BoxConstraints(
+                                              minWidth: 36,
+                                              minHeight: 36,
                                             ),
+                                            onPressed: () {
+                                              HapticFeedback.lightImpact();
+                                              _launchWhatsApp(member.phone);
+                                            },
                                           ),
                                         if (canManageStaff) ...[
-                                          FilledButton.tonalIcon(
-                                            style: FilledButton.styleFrom(
-                                              visualDensity: VisualDensity.compact,
-                                              padding: const EdgeInsets.symmetric(
-                                                horizontal: 10,
-                                                vertical: 4,
-                                              ),
-                                              minimumSize: Size.zero,
-                                              backgroundColor: AppTheme.neonGreen.withValues(alpha: 0.15),
-                                              foregroundColor: AppTheme.neonGreen,
+                                          if (member.phone.trim().isNotEmpty)
+                                            const SizedBox(width: 4),
+                                          IconButton(
+                                            icon: const Icon(
+                                              Icons.check_rounded,
+                                              size: 18,
+                                              color: AppTheme.neonGreen,
                                             ),
-                                            icon: const Icon(Icons.check_rounded, size: 16),
-                                            label: const Text(
-                                              'Confirmar',
-                                              style: TextStyle(
-                                                fontSize: 12,
-                                                fontWeight: FontWeight.w700,
-                                              ),
+                                            tooltip: 'Confirmar miembro',
+                                            visualDensity: VisualDensity.compact,
+                                            padding: EdgeInsets.zero,
+                                            constraints: const BoxConstraints(
+                                              minWidth: 36,
+                                              minHeight: 36,
                                             ),
                                             onPressed: () async {
                                               HapticFeedback.lightImpact();
@@ -2306,6 +2382,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                                               );
                                             },
                                           ),
+                                          const SizedBox(width: 4),
                                           IconButton(
                                             icon: const Icon(
                                               Icons.close_rounded,
@@ -2313,6 +2390,12 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                                               color: AppTheme.errorRed,
                                             ),
                                             tooltip: 'Sacar del evento',
+                                            visualDensity: VisualDensity.compact,
+                                            padding: EdgeInsets.zero,
+                                            constraints: const BoxConstraints(
+                                              minWidth: 36,
+                                              minHeight: 36,
+                                            ),
                                             onPressed: () => _confirmRemoveStaffMember(
                                               event,
                                               member,

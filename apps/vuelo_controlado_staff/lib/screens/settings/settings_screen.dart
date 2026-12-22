@@ -9,6 +9,7 @@ import '../../services/settings_service.dart';
 import '../../services/firestore_sync_service.dart';
 import '../../services/biometric_service.dart';
 import '../../theme/app_theme.dart';
+import '../../utils/instagram_utils.dart';
 import '../../widgets/app_header.dart';
 import '../../widgets/motion_components.dart';
 import '../login_screen.dart';
@@ -401,10 +402,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 setSheetState(() => isSaving = true);
 
                 final authService = ctx.read<AuthService>();
-                final cleanIg = instagramController.text
-                    .trim()
-                    .replaceAll('@', '')
-                    .replaceAll(' ', '');
+                final cleanIg =
+                    InstagramUtils.cleanHandle(instagramController.text);
 
                 final cCode = countryCodeController.text.trim();
                 final aCode = areaCodeController.text.trim().replaceAll(RegExp(r'[^\d]'), '');
@@ -426,6 +425,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   email: emailController.text.trim(),
                   phone: assembledPhone,
                   instagram: cleanIg.isNotEmpty ? cleanIg : null,
+                  clearInstagram: cleanIg.isEmpty,
                   photoUrl: (currentPhotoUrl != null &&
                           currentPhotoUrl!.trim().isNotEmpty)
                       ? currentPhotoUrl!.trim()

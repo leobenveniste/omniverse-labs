@@ -1,5 +1,7 @@
 import 'dart:async';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -14,6 +16,8 @@ import 'services/event_service.dart';
 import 'services/case_service.dart';
 import 'services/settings_service.dart';
 import 'services/biometric_service.dart';
+import 'services/help_alert_service.dart';
+import 'services/notification_service.dart';
 import 'theme/app_theme.dart';
 import 'screens/login_screen.dart';
 import 'screens/home_screen.dart';
@@ -62,6 +66,8 @@ class _AppDependencies {
   final SettingsService settingsService;
   final FirestoreSyncService syncService;
   final BiometricService biometricService;
+  final NotificationService notificationService;
+  final HelpAlertService helpAlertService;
 
   const _AppDependencies({
     required this.authService,
@@ -70,6 +76,8 @@ class _AppDependencies {
     required this.settingsService,
     required this.syncService,
     required this.biometricService,
+    required this.notificationService,
+    required this.helpAlertService,
   });
 }
 
@@ -138,6 +146,32 @@ class _AppBootstrapState extends State<AppBootstrap> {
     // Iniciar sincronización en segundo plano (no bloquea el arranque)
     unawaited(syncService.init());
 
+    // 4. Inicializar notificaciones Push y servicio de alertas de ayuda
+    FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
+    final notificationService = NotificationService();
+    final helpAlertService = HelpAlertService(
+      eventService: eventService,
+      authService: authService,
+      firestore: FirebaseFirestore.instance,
+    );
+
+    String? lastRegisteredUserId;
+    void syncNotificationUser() {
+      final current = authService.currentUser;
+      if (current != null && !authService.isDemoMode) {
+        if (lastRegisteredUserId != current.id) {
+          lastRegisteredUserId = current.id;
+          unawaited(notificationService.registerUser(current.id));
+        }
+      } else if (lastRegisteredUserId != null) {
+        lastRegisteredUserId = null;
+        unawaited(notificationService.unregisterCurrentUser());
+      }
+    }
+
+    authService.addListener(syncNotificationUser);
+    syncNotificationUser();
+
     if (!mounted) return;
     setState(() {
       _dependencies = _AppDependencies(
@@ -147,6 +181,8 @@ class _AppBootstrapState extends State<AppBootstrap> {
         settingsService: settingsService,
         syncService: syncService,
         biometricService: biometricService,
+        notificationService: notificationService,
+        helpAlertService: helpAlertService,
       );
     });
   }
@@ -179,8 +215,10 @@ class _AppBootstrapState extends State<AppBootstrap> {
         ChangeNotifierProvider.value(value: deps.eventService),
         ChangeNotifierProvider.value(value: deps.caseService),
         ChangeNotifierProvider.value(value: deps.settingsService),
+        ChangeNotifierProvider.value(value: deps.helpAlertService),
         Provider.value(value: deps.syncService),
         Provider.value(value: deps.biometricService),
+        Provider.value(value: deps.notificationService),
       ],
       child: const VueloControladoStaffApp(),
     );

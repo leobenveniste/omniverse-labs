@@ -359,9 +359,11 @@ void main() {
 
     await tester.pumpAndSettle();
 
-    // Verify name and email are present, while role tags and staff badges are removed
+    // Verify name and attendance tag are present, while email, region, verified icon, and role tags are removed
     expect(find.text('Camila Pérez'), findsOneWidget);
-    expect(find.text('test@vuelocontrolado.org'), findsOneWidget);
+    expect(find.text('0 asistencias'), findsOneWidget);
+    expect(find.text('test@vuelocontrolado.org'), findsNothing);
+    expect(find.byIcon(Icons.verified_rounded), findsNothing);
     expect(find.text('Staff'), findsNothing);
     expect(find.text('STAFF OFICIAL'), findsNothing);
     expect(find.text('STAFF OFICIAL • VUELO CONTROLADO'), findsNothing);
@@ -372,9 +374,9 @@ void main() {
     expect(find.textContaining('44123987'), findsNothing);
     expect(find.textContaining('+5491122334455'), findsNothing);
 
-    // Verify both QR sections are rendered
-    expect(find.text('MI INSTAGRAM'), findsOneWidget);
-    expect(find.text('VUELO CONTROLADO'), findsOneWidget);
+    // Verify Vuelo Controlado QR button is rendered and personal IG button is hidden when unconfigured
+    expect(find.text('Mostrar QR Vuelo Controlado'), findsOneWidget);
+    expect(find.text('QR Mi Instagram'), findsNothing);
   });
 
   group('InstagramUtils Tests', () {
@@ -442,17 +444,16 @@ void main() {
 
     await tester.pumpAndSettle();
 
-    expect(find.text('@marcos_staff'), findsOneWidget);
-    expect(find.text('@vuelocontrolado'), findsOneWidget);
-    expect(find.text('Sin configurar'), findsNothing);
+    expect(find.text('QR Mi Instagram'), findsOneWidget);
+    expect(find.text('QR Vuelo'), findsOneWidget);
 
-    // Tap on personal QR card to open fullscreen zoom dialog
-    await tester.tap(find.text('MI INSTAGRAM'));
+    // Tap on personal QR button to open fullscreen zoom dialog
+    await tester.tap(find.text('QR Mi Instagram'));
     await tester.pumpAndSettle();
 
     // Verify dialog is opened with title and handle
     expect(find.byType(Dialog), findsOneWidget);
-    expect(find.text('@marcos_staff'), findsNWidgets(2));
+    expect(find.text('@marcos_staff'), findsOneWidget);
 
     // Close dialog
     await tester.tap(find.byTooltip('Cerrar'));
@@ -502,18 +503,10 @@ void main() {
 
     await tester.pumpAndSettle();
 
-    expect(find.text('Sin configurar'), findsOneWidget);
-    expect(find.text('@sin_configurar'), findsOneWidget);
-    expect(find.text('@vuelocontrolado'), findsOneWidget);
-
-    // Tapping unconfigured card triggers snackbar
-    await tester.tap(find.text('MI INSTAGRAM'));
-    await tester.pump();
-
-    expect(
-      find.text('Configura tu usuario de Instagram en Ajustes > Mi Perfil'),
-      findsOneWidget,
-    );
+    // When instagram is null, personal IG button does not appear
+    expect(find.text('QR Mi Instagram'), findsNothing);
+    expect(find.text('QR Vuelo'), findsNothing);
+    expect(find.text('Mostrar QR Vuelo Controlado'), findsOneWidget);
   });
 
   group('DonationUtils Tests', () {
@@ -579,9 +572,10 @@ void main() {
 
     await tester.pumpAndSettle();
 
-    // Verify donation action buttons (no card header/title/description)
+    // Verify donation action buttons (icon-only share button without text)
     expect(find.text('Mostrar QR Donación'), findsOneWidget);
-    expect(find.text('Compartir'), findsOneWidget);
+    expect(find.text('Compartir'), findsNothing);
+    expect(find.byIcon(Icons.share_rounded), findsOneWidget);
     expect(find.text('Comunidad de Donantes'), findsNothing);
     expect(find.text('La fiesta la cuidamos entre todos'), findsNothing);
 
@@ -722,5 +716,194 @@ void main() {
     final buttonSize = tester.getSize(find.text('Bajarse'));
     debugPrint('BUTTON SIZE: $buttonSize');
     expect(buttonSize.width, greaterThan(30));
+  });
+
+  test('UserModel.copyWith and AuthService clean and clear instagram', () async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    final storage = StorageService(prefs);
+    final auth = AuthService(storage);
+
+    final user = UserModel(
+      id: 'ig_test_1',
+      firstName: 'Ana',
+      lastName: 'Pérez',
+      email: 'ana@vuelocontrolado.org',
+      phone: '+5491122334455',
+      documentType: 'DNI',
+      documentNumber: '33445566',
+      birthDate: DateTime(1995, 5, 10),
+      password: 'pass',
+      instagram: 'ana_vc',
+      roles: [AppRoles.miembro],
+      createdAt: DateTime.now(),
+    );
+    await storage.saveUsers([user]);
+    auth.reloadUsersFromStorage();
+    await auth.login('ana@vuelocontrolado.org', 'pass');
+
+    // CopyWith clearInstagram
+    final cleared = user.copyWith(clearInstagram: true);
+    expect(cleared.instagram, isNull);
+
+    // Update with full URL should sanitize to clean handle
+    await auth.updateUserProfile(
+      user.copyWith(instagram: 'https://www.instagram.com/ana_nueva/?igsh=abc'),
+    );
+    expect(auth.currentUser?.instagram, equals('ana_nueva'));
+
+    // Update with empty/cleared instagram should persist null
+    await auth.updateUserProfile(
+      auth.currentUser!.copyWith(instagram: null, clearInstagram: true),
+    );
+    expect(auth.currentUser?.instagram, isNull);
+
+    // Admin update with @handle and then empty string
+    await auth.updateUserByAdmin(
+      userId: user.id,
+      firstName: user.firstName,
+      lastName: user.lastName,
+      email: user.email,
+      documentType: user.documentType,
+      documentNumber: user.documentNumber,
+      phone: user.phone,
+      instagram: '@ana_admin',
+    );
+    expect(auth.currentUser?.instagram, equals('ana_admin'));
+
+    await auth.updateUserByAdmin(
+      userId: user.id,
+      firstName: user.firstName,
+      lastName: user.lastName,
+      email: user.email,
+      documentType: user.documentType,
+      documentNumber: user.documentNumber,
+      phone: user.phone,
+      instagram: '   ',
+    );
+    expect(auth.currentUser?.instagram, isNull);
+  });
+
+  testWidgets(
+      'EventDetailScreen shows clean partner name, overflow menu for confirmed, and icon-only confirm button for pending',
+      (WidgetTester tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    final storage = StorageService(prefs);
+    final auth = AuthService(storage);
+    final eventService = EventService(storage);
+    final caseService = CaseService(storage);
+    final settings = SettingsService(prefs);
+
+    final admin = UserModel(
+      id: 'admin_1',
+      firstName: 'Leo',
+      lastName: 'Benveniste',
+      email: 'leobenveniste@vuelocontrolado.org',
+      phone: '+5491122334455',
+      documentType: 'DNI',
+      documentNumber: '12345678',
+      birthDate: DateTime(1990, 1, 1),
+      password: 'pass',
+      roles: [AppRoles.miembro, AppRoles.organizacion],
+      createdAt: DateTime.now(),
+    );
+    final partner = UserModel(
+      id: 'staff_2',
+      firstName: 'Sofía',
+      lastName: 'Ghirardi',
+      email: 'sofia@vuelocontrolado.org',
+      phone: '+5491166778899',
+      documentType: 'DNI',
+      documentNumber: '87654321',
+      birthDate: DateTime(1994, 4, 4),
+      password: 'pass',
+      roles: [AppRoles.miembro],
+      createdAt: DateTime.now(),
+    );
+    final pending = UserModel(
+      id: 'staff_3',
+      firstName: 'Evan',
+      lastName: 'López',
+      email: 'evan@vuelocontrolado.org',
+      phone: '+5491155443322',
+      documentType: 'DNI',
+      documentNumber: '45678912',
+      birthDate: DateTime(1998, 8, 8),
+      password: 'pass',
+      roles: [AppRoles.miembro],
+      createdAt: DateTime.now(),
+    );
+
+    await storage.saveUsers([admin, partner, pending]);
+    auth.reloadUsersFromStorage();
+    await auth.login('leobenveniste@vuelocontrolado.org', 'pass');
+
+    await eventService.createEvent(
+      name: 'Evento Layout Test',
+      location: 'CABA',
+      date: DateTime.now().add(const Duration(days: 2)),
+      doorsOpenTime: '21:00',
+      startTime: '22:00',
+      endTime: '06:00',
+      currentUser: admin,
+    );
+    final eventId = eventService.events.first.id;
+    await eventService.joinEvent(eventId, admin.id);
+    await eventService.joinEvent(eventId, partner.id);
+    await eventService.joinEvent(eventId, pending.id);
+    await eventService.confirmStaffMember(
+      eventId: eventId,
+      userId: admin.id,
+      currentUser: admin,
+    );
+    await eventService.confirmStaffMember(
+      eventId: eventId,
+      userId: partner.id,
+      currentUser: admin,
+    );
+    await eventService.addEventPair(
+      eventId: eventId,
+      user1Id: admin.id,
+      user1Name: admin.fullName,
+      user2Id: partner.id,
+      user2Name: partner.fullName,
+      currentUser: admin,
+    );
+
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider.value(value: auth),
+          ChangeNotifierProvider.value(value: eventService),
+          ChangeNotifierProvider.value(value: caseService),
+          ChangeNotifierProvider.value(value: settings),
+        ],
+        child: MaterialApp(
+          theme: AppTheme.darkTheme,
+          home: EventDetailScreen(eventId: eventId),
+        ),
+      ),
+    );
+
+    await tester.pumpAndSettle();
+
+    // Confirmed tab: partner name without "En pareja con " prefix in member rows
+    // (only the top participation banner still uses "En pareja con ...")
+    expect(find.textContaining('En pareja con'), findsOneWidget);
+    expect(find.text('Sofía Ghirardi'), findsNWidgets(2));
+    expect(find.text('Leo Benveniste'), findsNWidgets(2));
+    expect(find.byTooltip('Acciones'), findsNWidgets(2));
+
+    // Switch to Anotados (Pendientes) tab
+    await tester.ensureVisible(find.text('Anotados (1)'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Anotados (1)'));
+    await tester.pumpAndSettle();
+
+    // Pending tab: icon-only confirm button without 'Confirmar' text
+    expect(find.text('Confirmar'), findsNothing);
+    expect(find.byTooltip('Confirmar miembro'), findsOneWidget);
+    expect(find.byTooltip('Sacar del evento'), findsOneWidget);
   });
 }

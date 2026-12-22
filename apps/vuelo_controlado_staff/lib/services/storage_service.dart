@@ -148,6 +148,18 @@ class StorageService {
     await _prefs.setString(_casesKey, raw);
   }
 
+  // --- IDS DE CASOS YA SINCRONIZADOS CON FIRESTORE ---
+  static const String _syncedCaseIdsKey = 'vc_staff_synced_case_ids';
+
+  Set<String> loadSyncedCaseIds() {
+    final list = _prefs.getStringList(_syncedCaseIdsKey);
+    return list != null ? list.toSet() : <String>{};
+  }
+
+  Future<void> saveSyncedCaseIds(Set<String> ids) async {
+    await _prefs.setStringList(_syncedCaseIdsKey, ids.toList());
+  }
+
   // --- BORRADORES DE FICHA DE CASO (AUTOSAVE DRAFTS) ---
   static const String _caseDraftPrefix = 'vc_staff_case_draft_';
 

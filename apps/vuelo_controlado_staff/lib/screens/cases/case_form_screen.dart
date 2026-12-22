@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -5,6 +6,7 @@ import '../../models/case_model.dart';
 import '../../models/event_model.dart';
 import '../../services/auth_service.dart';
 import '../../services/case_service.dart';
+import '../../services/drive_sync_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/app_background.dart';
 import '../../widgets/app_header.dart';
@@ -396,6 +398,19 @@ class _CaseFormScreenState extends State<CaseFormScreen> {
     final currentUser = authService.currentUser;
     if (currentUser == null) return;
 
+    if (widget.existingCase == null &&
+        !widget.event.isUserConfirmed(currentUser.id)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Solo los usuarios confirmados en este evento pueden crear fichas.',
+          ),
+          backgroundColor: AppTheme.errorRed,
+        ),
+      );
+      return;
+    }
+
     setState(() => _isSaving = true);
     HapticFeedback.lightImpact();
 
@@ -491,6 +506,14 @@ class _CaseFormScreenState extends State<CaseFormScreen> {
       if (widget.existingCase == null) {
         await caseService.clearDraft(widget.event.id);
       }
+      if (DriveSyncService.isConfigured && !caseService.isDemoMode) {
+        unawaited(
+          caseService.syncEventCasesToDrive(
+            widget.event,
+            onlyPending: true,
+          ),
+        );
+      }
       if (!mounted) return;
       HapticFeedback.mediumImpact();
       ScaffoldMessenger.of(context).showSnackBar(
@@ -512,10 +535,62 @@ class _CaseFormScreenState extends State<CaseFormScreen> {
     }
   }
 
+  Future<void> _confirmAndDeleteCase() async {
+    final existing = widget.existingCase;
+    if (existing == null || _isSaving) return;
+    final authService = context.read<AuthService>();
+    final caseService = context.read<CaseService>();
+    final currentUser = authService.currentUser;
+    if (currentUser == null || !currentUser.canDeleteCases) return;
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Eliminar ficha de caso'),
+        content: const Text(
+          '¿Seguro que querés eliminar esta ficha? Se borrará de la app y de Firestore.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: AppTheme.errorRed),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Eliminar'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true || !mounted) return;
+    setState(() => _isSaving = true);
+    final ok = await caseService.deleteCase(existing.id, currentUser);
+    if (!mounted) return;
+    setState(() => _isSaving = false);
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          ok
+              ? 'Ficha de caso eliminada'
+              : 'No tenés permisos para eliminar esta ficha',
+        ),
+        backgroundColor: ok ? AppTheme.emeraldDark : AppTheme.errorRed,
+      ),
+    );
+    if (ok) {
+      _handleBack();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final isDark = AppTheme.isDark(context);
     final primary = AppTheme.primaryColor(context);
+    final canDelete = widget.existingCase != null &&
+        (context.watch<AuthService>().currentUser?.canDeleteCases ?? false);
 
     return Scaffold(
       backgroundColor: Colors.transparent,
@@ -536,6 +611,18 @@ class _CaseFormScreenState extends State<CaseFormScreen> {
               : 'Registro de Atención',
         ),
         actions: [
+          if (canDelete)
+            IconButton(
+              style: AppTheme.headerIconButtonStyle(context),
+              icon: const Icon(
+                Icons.delete_outline_rounded,
+                size: 20,
+                color: AppTheme.errorRed,
+              ),
+              tooltip: 'Eliminar ficha',
+              onPressed: _isSaving ? null : _confirmAndDeleteCase,
+            ),
+          if (canDelete) const SizedBox(width: 4),
           Padding(
             padding: const EdgeInsets.only(right: 8),
             child: PressableScale(

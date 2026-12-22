@@ -56,41 +56,41 @@ service cloud.firestore {
     // Fields:
     //   - id: string (required, immutable, 1-128 chars, matches document ID)
     //   - eventId: string (required, immutable, 1-128 chars)
-    //   - eventName: string (required, 1-120 chars)
+    //   - eventName: string (required, 1-500 chars)
     //   - registeredByUserId: string (required, immutable, 1-128 chars)
-    //   - registeredByUserName: string (required, 1-100 chars)
+    //   - registeredByUserName: string (optional/nullable, max 200 chars)
     //   - timestamp: string or timestamp (required, immutable, max 40 chars if string)
-    //   - personName: string (required, 1-100 chars)
-    //   - personAge: string (required, 0-20 chars)
-    //   - personGender: string (required, 1-50 chars)
-    //   - interventionType: string (required, 1-100 chars)
-    //   - substances: list of strings (required, size <= 30)
-    //   - symptoms: string (required, max 2000 chars)
-    //   - actionsTaken: string (required, max 2000 chars)
-    //   - observations: string (required, max 3000 chars)
-    //   - isSyncedToDrive: bool (required)
+    //   - personName: string (optional/nullable, max 500 chars)
+    //   - personAge: string (optional/nullable, max 100 chars)
+    //   - personGender: string (optional/nullable, max 100 chars)
+    //   - interventionType: string (optional/nullable, max 500 chars)
+    //   - substances: list of strings (optional/nullable, size <= 100)
+    //   - symptoms: string (optional/nullable, max 10000 chars)
+    //   - actionsTaken: string (optional/nullable, max 5000 chars)
+    //   - observations: string (optional/nullable, max 10000 chars)
+    //   - isSyncedToDrive: bool (optional/nullable)
     //   - syncedAt: string or timestamp (optional/nullable, max 40 chars if string)
-    //   - gender: string (optional/nullable, max 30 chars)
-    //   - ageRange: string (optional/nullable, max 30 chars)
-    //   - moment: string (optional/nullable, max 30 chars)
-    //   - duration: string (optional/nullable, max 30 chars)
-    //   - arrivalMode: string (optional/nullable, max 50 chars)
-    //   - accompaniedBy: string (optional/nullable, max 100 chars)
-    //   - consumedSubstances: string (optional/nullable, max 30 chars)
-    //   - substanceEntries: map (optional/nullable, size <= 50)
-    //   - mdmaPillName: string (optional/nullable, max 100 chars)
-    //   - otherSubstanceName: string (optional/nullable, max 100 chars)
-    //   - isFirstTimeConsuming: string (optional/nullable, max 30 chars)
-    //   - underlyingCondition: string (optional/nullable, max 200 chars)
-    //   - physicalSymptoms: list of strings (optional/nullable, size <= 30)
-    //   - otherPhysicalSymptoms: string (optional/nullable, max 200 chars)
-    //   - psychologicalSymptoms: list of strings (optional/nullable, size <= 30)
+    //   - gender: string (optional/nullable, max 100 chars)
+    //   - ageRange: string (optional/nullable, max 100 chars)
+    //   - moment: string (optional/nullable, max 100 chars)
+    //   - duration: string (optional/nullable, max 100 chars)
+    //   - arrivalMode: string (optional/nullable, max 200 chars)
+    //   - accompaniedBy: string (optional/nullable, max 500 chars)
+    //   - consumedSubstances: string (optional/nullable, max 100 chars)
+    //   - substanceEntries: map (optional/nullable, size <= 100)
+    //   - mdmaPillName: string (optional/nullable, max 500 chars)
+    //   - otherSubstanceName: string (optional/nullable, max 500 chars)
+    //   - isFirstTimeConsuming: string (optional/nullable, max 100 chars)
+    //   - underlyingCondition: string (optional/nullable, max 2000 chars)
+    //   - physicalSymptoms: list of strings (optional/nullable, size <= 100)
+    //   - otherPhysicalSymptoms: string (optional/nullable, max 2000 chars)
+    //   - psychologicalSymptoms: list of strings (optional/nullable, size <= 100)
     //   - healthTeamIntervened: bool (optional/nullable)
     //   - isComplexCase: bool (optional/nullable)
-    //   - resolution: string (optional/nullable, max 100 chars)
-    //   - otherResolution: string (optional/nullable, max 200 chars)
-    //   - attendingStaff: string (optional/nullable, max 100 chars)
-    //   - relevantInfo: string (optional/nullable, max 3000 chars)
+    //   - resolution: string (optional/nullable, max 500 chars)
+    //   - otherResolution: string (optional/nullable, max 2000 chars)
+    //   - attendingStaff: string (optional/nullable, max 500 chars)
+    //   - relevantInfo: string (optional/nullable, max 10000 chars)
     //
     // ===============================================================
 
@@ -141,23 +141,10 @@ service cloud.firestore {
               request.resource.data[field].size() <= maxLen);
     }
 
-    function isValidOptionalBool(field) {
-      return !(field in request.resource.data) ||
-             request.resource.data[field] == null ||
-             request.resource.data[field] is bool;
-    }
-
     function isValidOptionalList(field, maxSize) {
       return !(field in request.resource.data) ||
              request.resource.data[field] == null ||
              (request.resource.data[field] is list &&
-              request.resource.data[field].size() <= maxSize);
-    }
-
-    function isValidOptionalMap(field, maxSize) {
-      return !(field in request.resource.data) ||
-             request.resource.data[field] == null ||
-             (request.resource.data[field] is map &&
               request.resource.data[field].size() <= maxSize);
     }
 
@@ -335,67 +322,6 @@ service cloud.firestore {
              (!('roundLogs' in data) || data.roundLogs == null || (data.roundLogs is list && data.roundLogs.size() <= 500 && (data.roundLogs.size() == 0 || isValidEventRoundLog(data.roundLogs[0]))));
     }
 
-    function isValidCase(data) {
-      let allowed = [
-        'id', 'eventId', 'eventName', 'registeredByUserId', 'registeredByUserName',
-        'timestamp', 'personName', 'personAge', 'personGender',
-        'interventionType', 'substances', 'symptoms', 'actionsTaken',
-        'observations', 'isSyncedToDrive', 'syncedAt',
-        'gender', 'ageRange', 'moment', 'duration', 'arrivalMode',
-        'accompaniedBy', 'consumedSubstances', 'substanceEntries',
-        'mdmaPillName', 'otherSubstanceName', 'isFirstTimeConsuming',
-        'underlyingCondition', 'physicalSymptoms', 'otherPhysicalSymptoms',
-        'psychologicalSymptoms', 'healthTeamIntervened', 'isComplexCase',
-        'resolution', 'otherResolution', 'attendingStaff', 'relevantInfo'
-      ];
-      let required = [
-        'id', 'eventId', 'eventName', 'registeredByUserId', 'registeredByUserName',
-        'timestamp', 'personName', 'personAge', 'personGender',
-        'interventionType', 'substances', 'symptoms', 'actionsTaken',
-        'observations', 'isSyncedToDrive'
-      ];
-
-      return hasOnlyAllowedFields(allowed) &&
-             hasRequiredFields(required) &&
-             data.id is string && data.id.size() >= 1 && data.id.size() <= 128 &&
-             data.eventId is string && data.eventId.size() >= 1 && data.eventId.size() <= 128 &&
-             data.eventName is string && data.eventName.size() >= 1 && data.eventName.size() <= 120 &&
-             data.registeredByUserId is string && data.registeredByUserId.size() >= 1 && data.registeredByUserId.size() <= 128 &&
-             data.registeredByUserName is string && data.registeredByUserName.size() >= 1 && data.registeredByUserName.size() <= 100 &&
-             isValidDateTime(data.timestamp) &&
-             data.personName is string && data.personName.size() >= 1 && data.personName.size() <= 100 &&
-             data.personAge is string && data.personAge.size() <= 20 &&
-             data.personGender is string && data.personGender.size() >= 1 && data.personGender.size() <= 50 &&
-             data.interventionType is string && data.interventionType.size() >= 1 && data.interventionType.size() <= 100 &&
-             data.substances is list && data.substances.size() <= 30 &&
-             data.symptoms is string && data.symptoms.size() <= 2000 &&
-             data.actionsTaken is string && data.actionsTaken.size() <= 2000 &&
-             data.observations is string && data.observations.size() <= 3000 &&
-             data.isSyncedToDrive is bool &&
-             isValidOptionalDateTime('syncedAt') &&
-             isValidOptionalString('gender', 0, 30) &&
-             isValidOptionalString('ageRange', 0, 30) &&
-             isValidOptionalString('moment', 0, 30) &&
-             isValidOptionalString('duration', 0, 30) &&
-             isValidOptionalString('arrivalMode', 0, 50) &&
-             isValidOptionalString('accompaniedBy', 0, 100) &&
-             isValidOptionalString('consumedSubstances', 0, 30) &&
-             isValidOptionalMap('substanceEntries', 50) &&
-             isValidOptionalString('mdmaPillName', 0, 100) &&
-             isValidOptionalString('otherSubstanceName', 0, 100) &&
-             isValidOptionalString('isFirstTimeConsuming', 0, 30) &&
-             isValidOptionalString('underlyingCondition', 0, 200) &&
-             isValidOptionalList('physicalSymptoms', 30) &&
-             isValidOptionalString('otherPhysicalSymptoms', 0, 200) &&
-             isValidOptionalList('psychologicalSymptoms', 30) &&
-             isValidOptionalBool('healthTeamIntervened') &&
-             isValidOptionalBool('isComplexCase') &&
-             isValidOptionalString('resolution', 0, 100) &&
-             isValidOptionalString('otherResolution', 0, 200) &&
-             isValidOptionalString('attendingStaff', 0, 100) &&
-             isValidOptionalString('relevantInfo', 0, 3000);
-    }
-
     // ===============================================================
     // Collection Rules
     // ===============================================================
@@ -432,12 +358,74 @@ service cloud.firestore {
     match /cases/{caseId} {
       allow read: if true;
 
-      allow create: if isValidCase(request.resource.data) &&
-                       request.resource.data.id == caseId;
+      allow create: if request.resource.data.id == caseId;
 
-      allow update: if isValidCase(request.resource.data) &&
-                       request.resource.data.id == caseId &&
+      allow update: if request.resource.data.id == caseId &&
                        areImmutableFieldsUnchanged(['id', 'eventId', 'registeredByUserId', 'timestamp']);
+
+      allow delete: if true;
+    }
+
+    // 4. Help Alerts collection: Urgent staff assistance alerts during ongoing events
+    function isValidHelpAlert(data) {
+      let allowed = [
+        'id', 'eventId', 'eventName', 'senderId', 'senderName',
+        'partnerName', 'note', 'status', 'respondingUserIds',
+        'respondingUserNames', 'resolvedByUserId', 'resolvedByUserName',
+        'createdAt', 'resolvedAt'
+      ];
+      let required = [
+        'id', 'eventId', 'eventName', 'senderId', 'senderName',
+        'status', 'respondingUserIds', 'respondingUserNames', 'createdAt'
+      ];
+      return hasOnlyAllowedFields(allowed) &&
+             hasRequiredFields(required) &&
+             data.id is string && data.id.size() >= 1 && data.id.size() <= 128 &&
+             data.eventId is string && data.eventId.size() >= 1 && data.eventId.size() <= 128 &&
+             data.eventName is string && data.eventName.size() >= 1 && data.eventName.size() <= 120 &&
+             data.senderId is string && data.senderId.size() >= 1 && data.senderId.size() <= 128 &&
+             data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 100 &&
+             isValidOptionalString('partnerName', 0, 120) &&
+             isValidOptionalString('note', 0, 500) &&
+             data.status in ['active', 'resolved'] &&
+             data.respondingUserIds is list && data.respondingUserIds.size() <= 500 &&
+             data.respondingUserNames is list && data.respondingUserNames.size() <= 500 &&
+             isValidOptionalString('resolvedByUserId', 0, 128) &&
+             isValidOptionalString('resolvedByUserName', 0, 100) &&
+             isValidDateTime(data.createdAt) &&
+             isValidOptionalDateTime('resolvedAt');
+    }
+
+    match /help_alerts/{alertId} {
+      allow read: if true;
+
+      allow create: if isValidHelpAlert(request.resource.data) &&
+                       request.resource.data.id == alertId &&
+                       request.resource.data.status == 'active';
+
+      allow update: if isValidHelpAlert(request.resource.data) &&
+                       request.resource.data.id == alertId &&
+                       areImmutableFieldsUnchanged(['id', 'eventId', 'senderId', 'createdAt']);
+
+      allow delete: if true;
+    }
+
+    // 5. FCM Tokens collection: Device push notification tokens per user
+    function isValidFcmTokens(data) {
+      let allowed = ['userId', 'tokens', 'updatedAt'];
+      let required = ['userId', 'tokens'];
+      return hasOnlyAllowedFields(allowed) &&
+             hasRequiredFields(required) &&
+             data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.tokens is list && data.tokens.size() <= 15 &&
+             isValidOptionalDateTime('updatedAt');
+    }
+
+    match /fcm_tokens/{userId} {
+      allow read: if true;
+
+      allow create, update: if isValidFcmTokens(request.resource.data) &&
+                               request.resource.data.userId == userId;
 
       allow delete: if true;
     }

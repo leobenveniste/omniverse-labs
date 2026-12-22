@@ -2,7 +2,7 @@ name: vuelo_controlado_staff
 description: "App de gestión de staff y fichas de casos para Fundación Vuelo Controlado."
 publish_to: 'none'
 
-version: 1.0.38+41
+version: 1.0.46+49
 
 environment:
   sdk: ^3.12.1
@@ -28,6 +28,8 @@ dependencies:
   url_launcher: ^6.3.3
   flutter_svg: ^2.3.0
   local_auth: ^2.3.0
+  firebase_messaging: ^17.0.1
+  flutter_local_notifications: 19.0.0
 
 dev_dependencies:
   flutter_test:

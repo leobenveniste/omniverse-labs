@@ -7,6 +7,7 @@ import '../../models/user_model.dart';
 import '../../services/auth_service.dart';
 import '../../services/event_service.dart';
 import '../../theme/app_theme.dart';
+import '../../utils/instagram_utils.dart';
 import '../../widgets/app_header.dart';
 import '../../widgets/app_background.dart';
 
@@ -422,8 +423,9 @@ class _UserDetailRolesScreenState extends State<UserDetailRolesScreen> {
                                       documentType: selectedDocType,
                                       documentNumber: newDoc,
                                       phone: phoneController.text.trim(),
-                                      instagram:
-                                          instagramController.text.trim(),
+                                      instagram: InstagramUtils.cleanHandle(
+                                        instagramController.text,
+                                      ),
                                       region: selectedRegion,
                                       manualAttendanceCount: manualToSave,
                                       clearManualAttendance: clearManual,
