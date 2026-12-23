@@ -25,6 +25,7 @@ import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.foundation.pager.VerticalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -125,6 +126,11 @@ fun HomePagerScreen(
     onHealthRefresh: () -> Unit = {},
     onHealthOpenGoogleFit: () -> Unit = {},
     onHealthAddWater: (Int) -> Unit = {},
+    onHealthAddWaterMl: (Int, String) -> Unit = { _, _ -> },
+    onHealthUndoWater: () -> Unit = {},
+    onHealthSetWaterGoalMl: (Int) -> Unit = {},
+    onHealthSaveDrinkable: (com.omniverselabs.aura_launcher.data.DrinkableItem) -> Unit = {},
+    onHealthDeleteDrinkable: (String) -> Unit = {},
     onHealthSetHydrationUnit: (com.omniverselabs.aura_launcher.data.HydrationUnit) -> Unit = {},
     onHealthSetWaterGoal: (Int) -> Unit = {},
     onHealthSetReminderMinutes: (Int) -> Unit = {},
@@ -172,19 +178,28 @@ fun HomePagerScreen(
     onUpdateConfig: ((LauncherConfig) -> LauncherConfig) -> Unit,
     onResetGridOrder: () -> Unit
 ) {
+    val reelContext = androidx.compose.ui.platform.LocalContext.current
+    val reelObserver = remember { com.omniverselabs.aura_launcher.data.ReelLibraryObserver(reelContext) }
+    androidx.compose.runtime.DisposableEffect(reelObserver) {
+        reelObserver.start()
+        onDispose { reelObserver.stop() }
+    }
+    val isReelInstalled by reelObserver.isReelInstalled.collectAsState()
+
     val visiblePages = remember(
         config.homePageOrder,
         config.smartHomePageEnabled,
         config.calendarPageEnabled,
         config.mediaPageEnabled,
         config.healthPageEnabled,
-        config.customPages
+        config.customPages,
+        isReelInstalled
     ) {
         val customById = config.customPages.associateBy { it.id }
         val validIds = LauncherConfig.DEFAULT_PAGE_ORDER + config.customPages.map { it.id }
         val normalized = (config.homePageOrder.filter { it in validIds } +
             validIds.filterNot { it in config.homePageOrder }).distinct()
-        normalized.filter { pageId ->
+        val base = normalized.filter { pageId ->
             when (pageId) {
                 "HOME" -> true
                 "HOME_CONTROL" -> config.smartHomePageEnabled
@@ -194,6 +209,7 @@ fun HomePagerScreen(
                 else -> customById[pageId]?.enabled == true
             }
         }
+        if (isReelInstalled && "TV_MOVIES" !in base) base + "TV_MOVIES" else base
     }
     val homePageIndex = visiblePages.indexOf("HOME").coerceAtLeast(0)
     val agendaPageIndex = visiblePages.indexOf("CALENDAR")
@@ -218,6 +234,7 @@ fun HomePagerScreen(
     var hasAutoScrolledToHome by remember { mutableStateOf(false) }
     var homeGridBoundsInRoot by remember { mutableStateOf(Rect.Zero) }
     var lastPressX by remember { mutableFloatStateOf(0f) }
+    var gestureStartedOnHome by remember { mutableStateOf(false) }
     var screenWidthPx by remember { mutableIntStateOf(1080) }
     var lastShadeTriggerMs by remember { mutableLongStateOf(0L) }
 
@@ -229,12 +246,15 @@ fun HomePagerScreen(
                 source: NestedScrollSource
             ): androidx.compose.ui.geometry.Offset {
                 if (source == NestedScrollSource.UserInput &&
+                    gestureStartedOnHome &&
                     verticalPagerState.currentPage == 0 &&
+                    verticalPagerState.currentPageOffsetFraction == 0f &&
                     available.y > 28f
                 ) {
                     val now = System.currentTimeMillis()
                     if (now - lastShadeTriggerMs > 600L) {
                         lastShadeTriggerMs = now
+                        gestureStartedOnHome = false
                         if (lastPressX < screenWidthPx * 0.35f) {
                             onSwipeDownRight()
                         } else {
@@ -248,12 +268,24 @@ fun HomePagerScreen(
         }
     }
 
-    // Keep external Back-button state synced with VerticalPager
+    val keyboardController = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+    val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
+
+    // Keep external Back-button state synced with VerticalPager & dismiss search keyboard on close
     LaunchedEffect(verticalPagerState.currentPage) {
-        onSetDrawerOpen(verticalPagerState.currentPage == 1)
+        val drawerActive = verticalPagerState.currentPage == 1
+        onSetDrawerOpen(drawerActive)
+        if (!drawerActive) {
+            focusManager.clearFocus(force = true)
+            keyboardController?.hide()
+        }
     }
     LaunchedEffect(isDrawerOpen) {
         val target = if (isDrawerOpen) 1 else 0
+        if (!isDrawerOpen) {
+            focusManager.clearFocus(force = true)
+            keyboardController?.hide()
+        }
         if (verticalPagerState.currentPage != target) {
             verticalPagerState.animateScrollToPage(target)
         }
@@ -293,10 +325,14 @@ fun HomePagerScreen(
                         when (event.type) {
                             PointerEventType.Press -> {
                                 lastPressX = event.changes.firstOrNull()?.position?.x ?: 0f
+                                gestureStartedOnHome = verticalPagerState.currentPage == 0 &&
+                                    verticalPagerState.currentPageOffsetFraction == 0f &&
+                                    !isDrawerOpen
                                 onTouchDownSensorGate()
                             }
                             PointerEventType.Release -> {
                                 if (event.changes.none { it.pressed }) {
+                                    gestureStartedOnHome = false
                                     onTouchReleaseSensorGate()
                                 }
                             }
@@ -438,11 +474,13 @@ fun HomePagerScreen(
                                 }
                             },
                             onDragEnd = {
-                                if (totalDragY > 110f &&
+                                if (gestureStartedOnHome &&
+                                    totalDragY > 110f &&
                                     verticalPagerState.currentPage == 0 &&
                                     verticalPagerState.currentPageOffsetFraction == 0f &&
                                     !isDrawerOpen
                                 ) {
+                                    gestureStartedOnHome = false
                                     // Left third -> Quick Settings; Center & Right -> Notifications
                                     if (startX < size.width * 0.35f) onSwipeDownRight()
                                     else onSwipeDownLeftCenter()
@@ -791,6 +829,11 @@ fun HomePagerScreen(
                                 onRefresh = onHealthRefresh,
                                 onOpenGoogleFit = onHealthOpenGoogleFit,
                                 onAddWater = onHealthAddWater,
+                                onAddWaterMl = onHealthAddWaterMl,
+                                onUndoWater = onHealthUndoWater,
+                                onSetWaterGoalMl = onHealthSetWaterGoalMl,
+                                onSaveDrinkable = onHealthSaveDrinkable,
+                                onDeleteDrinkable = onHealthDeleteDrinkable,
                                 onSetHydrationUnit = onHealthSetHydrationUnit,
                                 onSetWaterGoal = onHealthSetWaterGoal,
                                 onSetReminderMinutes = onHealthSetReminderMinutes,
@@ -798,6 +841,12 @@ fun HomePagerScreen(
                                 onSetMoveMinutesGoal = onHealthSetMoveMinutesGoal,
                                 onLongPressEmpty = { onSetSetupOpen(true) },
                                 accentColor = pageAccentColor
+                            )
+                        }
+                        "TV_MOVIES" -> {
+                            TvMoviesPage(
+                                observer = reelObserver,
+                                modifier = Modifier.padding(top = 52.dp)
                             )
                         }
                         else -> {
@@ -981,6 +1030,7 @@ fun HomePagerScreen(
                 SetupAndSettingsSheet(
                     config = config,
                     installedIconPacks = installedIconPacks,
+                    allApps = allApps,
                     permissions = permissions,
                     smartHomeState = smartHomeState,
                     onSmartOpenGoogleHome = onSmartOpenGoogleHome,

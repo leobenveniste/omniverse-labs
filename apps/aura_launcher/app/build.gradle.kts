@@ -1,3 +1,6 @@
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import java.util.Properties
 
 plugins {
@@ -20,8 +23,10 @@ android {
         applicationId = "com.omniverse.aura_launcher"
         minSdk = 29
         targetSdk = 36
-        versionCode = 77
-        versionName = "2.20.1"
+        versionCode = 92
+        versionName = "2.22.1"
+        val buildDate = SimpleDateFormat("MMM d, yyyy", Locale.US).format(Date())
+        buildConfigField("String", "BUILD_DATE", "\"$buildDate\"")
         buildConfigField(
             "String",
             "GOOGLE_HOME_OAUTH_CLIENT_ID",

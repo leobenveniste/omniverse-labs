@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="reel_dark_surface">#111614</color>
+    <color name="reel_icon_bg">#DBE5DE</color>
+    <color name="reel_forest">#0C4C38</color>
+    <color name="reel_terracotta">#E07B5A</color>
+</resources>

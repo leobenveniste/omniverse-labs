@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Privacy Policy — Reel</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Commissioner:wght@400;500;600&family=Red+Hat+Text:wght@600;700&display=swap" rel="stylesheet" />
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: 'Commissioner', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            line-height: 1.65;
+            color: #141C18;
+            background-color: #FFFFFF;
+            padding: 24px;
+        }
+        .container {
+            max-width: 820px;
+            margin: 0 auto;
+            background: #F3F6F4;
+            padding: 36px;
+            border-radius: 24px;
+            border: 1px solid #D5DDD8;
+        }
+        .badge {
+            display: inline-block;
+            background: #D6EDE1;
+            color: #004632;
+            padding: 6px 14px;
+            border-radius: 999px;
+            font-size: 12px;
+            font-weight: 600;
+            letter-spacing: 0.04em;
+            text-transform: uppercase;
+            margin-bottom: 12px;
+        }
+        h1 {
+            font-family: 'Red Hat Text', sans-serif;
+            color: #004632;
+            font-size: 28px;
+            font-weight: 700;
+            margin-bottom: 6px;
+        }
+        .meta {
+            color: #56635C;
+            font-size: 14px;
+            margin-bottom: 28px;
+        }
+        h2 {
+            font-family: 'Red Hat Text', sans-serif;
+            color: #004632;
+            font-size: 18px;
+            font-weight: 700;
+            margin-top: 24px;
+            margin-bottom: 8px;
+        }
+        p, li {
+            font-size: 15px;
+            color: #141C18;
+            margin-bottom: 10px;
+        }
+        ul {
+            padding-left: 20px;
+            margin-bottom: 10px;
+        }
+        a {
+            color: #004632;
+            font-weight: 600;
+        }
+        .footer {
+            margin-top: 32px;
+            padding-top: 16px;
+            border-top: 1px solid #D5DDD8;
+            font-size: 13px;
+            color: #56635C;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <span class="badge">Omniverse Labs · Privacy Policy</span>
+        <h1>Reel: TV &amp; Movie Tracker</h1>
+        <p class="meta">Package: <code>com.omniverselabs.reel</code> · Effective Date: December 23, 2026</p>
+
+        <p>Reel is built by Omniverse Labs to help you track TV shows, movies, watchlists, and viewing history with Trakt.tv. We do not sell your data, run advertising SDKs, or operate our own tracking servers.</p>
+
+        <h2>1. Data We Access &amp; How It Is Used</h2>
+        <ul>
+            <li><strong>Trakt.tv Account Data (Optional):</strong> If you choose to sign in, Reel authenticates directly with Trakt.tv using OAuth 2.0 with PKCE. Your Trakt password is never seen or stored by Reel. Access and refresh tokens are encrypted on your device using the Android Keystore (AES-256-GCM).</li>
+            <li><strong>Library &amp; Watch Activity:</strong> Your Up Next progress, watchlist, personal lists, favorites, ratings, and watch history are fetched from and synced directly with <code>api.trakt.tv</code> over HTTPS/TLS.</li>
+            <li><strong>Metadata &amp; Artwork:</strong> Reel requests show/movie metadata, streaming availability by region, trailer keys, awards keywords, collections, and poster artwork from Trakt.tv and The Movie Database (TMDB). Images are cached locally on your device.</li>
+            <li><strong>Nimble Launcher Ecosystem Sync (Optional):</strong> If Nimble Launcher is installed on the same device, Reel may read non-personal visual theme tokens (colors, fonts, corner radius, shadow level) from Nimble Launcher and expose your cached Up Next summary to Nimble Launcher's TV &amp; Movies companion page. No data leaves your device during this sync.</li>
+        </ul>
+
+        <h2>2. Data Storage, Security &amp; Third Parties</h2>
+        <ul>
+            <li>All network communication with Trakt.tv and TMDB is encrypted in transit using HTTPS/TLS.</li>
+            <li>Reel stores cached library snapshots locally in SQLite and preferences in private app storage.</li>
+            <li>Reel contains <strong>no advertisements</strong>, <strong>no analytics SDKs</strong>, and <strong>no data brokers</strong>.</li>
+            <li>Third-party services used directly by your device are governed by their own policies: <a href="https://trakt.tv/privacy" target="_blank" rel="noopener">Trakt.tv Privacy Policy</a> and <a href="https://www.themoviedb.org/privacy-policy" target="_blank" rel="noopener">TMDB Privacy Policy</a>.</li>
+        </ul>
+
+        <h2>3. Notifications</h2>
+        <p>If you enable <em>New episode alerts</em> (Android 13+), Reel schedules local background checks via WorkManager to notify you when tracked shows air soon. Notifications are generated entirely on your device.</p>
+
+        <h2>4. Data Retention &amp; Deletion</h2>
+        <p>You can disconnect your account and immediately erase all local encrypted tokens, cached history, and preferences at any time via <strong>Profile → Sign out</strong> inside Reel. To permanently delete your Trakt.tv account and cloud data, manage your account at <a href="https://trakt.tv/settings" target="_blank" rel="noopener">trakt.tv/settings</a>.</p>
+
+        <h2>5. Children's Privacy</h2>
+        <p>Reel is not directed to children under 13 and does not knowingly collect personal information from children.</p>
+
+        <h2>6. Contact</h2>
+        <p>For privacy questions or requests, contact Omniverse Labs via <a href="https://github.com/leobenveniste/omniverse-labs/issues" target="_blank" rel="noopener">github.com/leobenveniste/omniverse-labs</a>.</p>
+
+        <p class="footer">© 2026 Omniverse Labs. All rights reserved.</p>
+    </div>
+</body>
+</html>

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Reel" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/reel_dark_surface</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+    </style>
+
+    <style name="Theme.Reel.Splash" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/reel_icon_bg</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_reel_mark</item>
+        <item name="postSplashScreenTheme">@style/Theme.Reel</item>
+    </style>
+</resources>

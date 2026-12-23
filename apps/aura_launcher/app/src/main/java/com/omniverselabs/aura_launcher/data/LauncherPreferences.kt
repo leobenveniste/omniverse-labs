@@ -15,13 +15,28 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 enum class TopClockStyle { FULL, COMPACT, HIDDEN }
+enum class GoogleGeminiWidgetMode(val label: String) {
+    BOTH("Both"),
+    GOOGLE_ONLY("Google"),
+    GEMINI_ONLY("Gemini")
+}
 enum class SwipeDownAction { NOTIFICATIONS, SEARCH }
 enum class PreferredMusicApp(val label: String, val packageName: String) {
     YOUTUBE_MUSIC("YouTube Music", "com.google.android.apps.youtube.music"),
     SPOTIFY("Spotify", "com.spotify.music")
 }
 
+enum class CardShadowLevel(val label: String, val elevationDp: Float) {
+    NONE("None", 0f),
+    LOW("Low", 4f),
+    MEDIUM("Medium", 10f),
+    HIGH("High", 18f)
+}
+
 enum class AuraFontOption(val label: String) {
+    RED_HAT_TEXT("Red Hat Text"),
+    COMMISSIONER("Commissioner"),
+    SOURCE_CODE_PRO("Source Code Pro"),
     SYSTEM_SANS("System Sans"),
     SYSTEM_SERIF("System Serif"),
     SYSTEM_MONO("System Mono"),
@@ -66,14 +81,14 @@ enum class ClockLayoutPreset(val label: String) {
 enum class ClockMinuteColorOption(val label: String, val color: Color?) {
     LIVING_AUTO("Living Auto", null),
     WALLPAPER_AUTO("Wallpaper Auto", null),
-    CORAL("Coral", Color(0xFFF79489)),
-    MINT("Mint", Color(0xFF9BE7B0)),
-    PERIWINKLE("Periwinkle", Color(0xFF99A9F7)),
-    SKY("Sky Blue", Color(0xFF96BFFA)),
-    AMBER("Amber", Color(0xFFF7C86A)),
-    LAVENDER("Lavender", Color(0xFFB799F7)),
-    CYAN("Cyan", Color(0xFF92DFF2)),
-    CREAM("White", Color(0xFFF6EFE8))
+    CORAL("Coral", Color(0xFFC25131)),
+    MINT("Sage", Color(0xFF4F644B)),
+    PERIWINKLE("Slate Blue", Color(0xFF536782)),
+    SKY("Dusty Teal", Color(0xFF48737A)),
+    AMBER("Ochre", Color(0xFFB98236)),
+    LAVENDER("Warm Plum", Color(0xFF7D5A6E)),
+    CYAN("Clay", Color(0xFF8C6456)),
+    CREAM("Cream", Color(0xFFF3E3DA))
 }
 
 enum class AuraWallpaperMode(val label: String) {
@@ -84,14 +99,14 @@ enum class AuraWallpaperMode(val label: String) {
 
 enum class GyroBallColorOption(val label: String, val color: Color?) {
     DYNAMIC("Dynamic", null),
-    CORAL("Coral", Color(0xFFF79489)),
-    MINT("Mint", Color(0xFF9BE7B0)),
-    PERIWINKLE("Periwinkle", Color(0xFF99A9F7)),
-    AMBER("Amber", Color(0xFFF7C86A)),
-    LAVENDER("Lavender", Color(0xFFB799F7)),
-    CYAN("Cyan", Color(0xFF92DFF2)),
-    WHITE("White", Color(0xFFF6EFE8)),
-    MULTI("Pastel Mix", null)
+    CORAL("Coral", Color(0xFFC25131)),
+    MINT("Sage", Color(0xFF6B8566)),
+    PERIWINKLE("Slate", Color(0xFF536782)),
+    AMBER("Ochre", Color(0xFFC99346)),
+    LAVENDER("Plum", Color(0xFF7D5A6E)),
+    CYAN("Teal", Color(0xFF48737A)),
+    WHITE("Cream", Color(0xFFF3E3DA)),
+    MULTI("Earth Mix", null)
 }
 
 enum class ProceduralColorOption(val label: String) {
@@ -151,6 +166,7 @@ data class LauncherConfig(
     val manualCity: String = "",
     val swipeDownAction: SwipeDownAction = SwipeDownAction.NOTIFICATIONS,
     val duolingoWidgetId: Int = -1,
+    val defaultPaymentAppPackage: String = "com.mercadopago.wallet",
     val pinnedApps: List<String> = DEFAULT_PINNED_APPS,
     val gridItemOrder: List<String> = DEFAULT_GRID_ORDER,
     val mediaOnLeft: Boolean = true,
@@ -190,6 +206,7 @@ data class LauncherConfig(
     val hiddenMediaAppPackages: Set<String> = emptySet(),
     val mediaAppOrder: List<String> = emptyList(),
     val cardCornerRadiusDp: Float = 20f,
+    val cardShadowLevel: CardShadowLevel = CardShadowLevel.NONE,
     val customAppLabels: Map<String, String> = emptyMap(),
     val customAppSwipeUpActions: Map<String, String> = emptyMap(),
     val customAppSwipeDownActions: Map<String, String> = emptyMap(),
@@ -222,9 +239,10 @@ data class LauncherConfig(
     val androidAutoDrivingModeEnabled: Boolean = true,
     val canvasGesturesEnabled: Boolean = true,
     val idleAnimationsEnabled: Boolean = true,
+    val googleGeminiWidgetMode: GoogleGeminiWidgetMode = GoogleGeminiWidgetMode.BOTH,
     val hideStatusBarOnHome: Boolean = true,
-    val clockFont: AuraFontOption = AuraFontOption.SYSTEM_SANS,
-    val uiFont: AuraFontOption = AuraFontOption.SYSTEM_SANS,
+    val clockFont: AuraFontOption = AuraFontOption.RED_HAT_TEXT,
+    val uiFont: AuraFontOption = AuraFontOption.COMMISSIONER,
     val clockHourWeight: ClockWeightOption = ClockWeightOption.BLACK,
     val clockMinuteWeight: ClockWeightOption = ClockWeightOption.EXTRALIGHT,
     val clockLayoutPreset: ClockLayoutPreset = ClockLayoutPreset.HORIZONTAL_SPLIT,
@@ -247,19 +265,19 @@ data class LauncherConfig(
         val DEFAULT_PAGE_ORDER = listOf("HOME_CONTROL", "HOME", "CALENDAR", "MEDIA", "HEALTH")
 
         val DEFAULT_PINNED_APPS = listOf(
-            "com.whatsapp",
-            "com.instagram.android",
+            "com.google.android.dialer",
+            "com.google.android.apps.messaging",
             "com.google.android.apps.maps",
             "com.google.android.apps.photos",
-            "com.nvsgames.snap",
-            "com.netmarble.mherosgb",
             "com.android.chrome",
+            "com.android.vending",
+            "com.google.android.calendar",
             "com.android.settings"
         )
 
         val DEFAULT_GRID_ORDER = listOf(
             "widget:clock",
-            "widget:media", "widget:duolingo",
+            "widget:media", "widget:custom",
             "toggle:sound", "app:2", "app:3", "app:4", "app:5",
             "app:6", "app:7", "app:0", "app:1",
             "pill:battery", "pill:google_gemini", "pill:quick_radial"
@@ -351,6 +369,7 @@ data class LauncherConfig(
                 put("hiddenMediaAppPackages", org.json.JSONArray(config.hiddenMediaAppPackages.toList()))
                 put("mediaAppOrder", org.json.JSONArray(config.mediaAppOrder))
                 put("cardCornerRadiusDp", config.cardCornerRadiusDp.toDouble())
+                put("cardShadowLevel", config.cardShadowLevel.name)
                 put("customAppLabels", org.json.JSONObject().apply {
                     config.customAppLabels.forEach { (k, v) -> put(k, v) }
                 })
@@ -395,6 +414,8 @@ data class LauncherConfig(
                 put("androidAutoDrivingModeEnabled", config.androidAutoDrivingModeEnabled)
                 put("canvasGesturesEnabled", config.canvasGesturesEnabled)
                 put("idleAnimationsEnabled", config.idleAnimationsEnabled)
+                put("googleGeminiWidgetMode", config.googleGeminiWidgetMode.name)
+                put("defaultPaymentAppPackage", config.defaultPaymentAppPackage)
                 put("hideStatusBarOnHome", config.hideStatusBarOnHome)
                 put("selectedIconPackPackage", config.selectedIconPackPackage ?: "")
                 put("preferredMusicApp", config.preferredMusicApp.name)
@@ -607,6 +628,9 @@ data class LauncherConfig(
                     (0 until arr.length()).mapNotNull { arr.optString(it).takeIf { s -> s.isNotBlank() } }
                 } ?: base.mediaAppOrder,
                 cardCornerRadiusDp = obj.optDouble("cardCornerRadiusDp", base.cardCornerRadiusDp.toDouble()).toFloat().coerceIn(8f, 28f),
+                cardShadowLevel = runCatching {
+                    CardShadowLevel.valueOf(obj.optString("cardShadowLevel", base.cardShadowLevel.name))
+                }.getOrDefault(base.cardShadowLevel),
                 customAppLabels = obj.optJSONObject("customAppLabels")?.let { mapObj ->
                     val m = mutableMapOf<String, String>()
                     val keys = mapObj.keys()
@@ -666,6 +690,10 @@ data class LauncherConfig(
                 androidAutoDrivingModeEnabled = obj.optBoolean("androidAutoDrivingModeEnabled", base.androidAutoDrivingModeEnabled),
                 canvasGesturesEnabled = obj.optBoolean("canvasGesturesEnabled", base.canvasGesturesEnabled),
                 idleAnimationsEnabled = obj.optBoolean("idleAnimationsEnabled", base.idleAnimationsEnabled),
+                googleGeminiWidgetMode = runCatching {
+                    GoogleGeminiWidgetMode.valueOf(obj.optString("googleGeminiWidgetMode", base.googleGeminiWidgetMode.name))
+                }.getOrDefault(base.googleGeminiWidgetMode),
+                defaultPaymentAppPackage = obj.optString("defaultPaymentAppPackage", base.defaultPaymentAppPackage).ifBlank { base.defaultPaymentAppPackage },
                 hideStatusBarOnHome = obj.optBoolean("hideStatusBarOnHome", base.hideStatusBarOnHome),
                 selectedIconPackPackage = obj.optString("selectedIconPackPackage", "").ifBlank { null },
                 preferredMusicApp = runCatching {
@@ -788,6 +816,8 @@ class LauncherPreferences(context: Context) {
             manualCity = prefs.getString("manual_city", "") ?: "",
             swipeDownAction = swipeDown,
             duolingoWidgetId = prefs.getInt("duolingo_widget_id", -1),
+            defaultPaymentAppPackage = prefs.getString("default_payment_app_pkg", "com.mercadopago.wallet")
+                ?.ifBlank { "com.mercadopago.wallet" } ?: "com.mercadopago.wallet",
             pinnedApps = pinned,
             gridItemOrder = order,
             mediaOnLeft = prefs.getBoolean("media_on_left", true),
@@ -814,13 +844,16 @@ class LauncherPreferences(context: Context) {
             androidAutoDrivingModeEnabled = prefs.getBoolean("android_auto_driving", true),
             canvasGesturesEnabled = prefs.getBoolean("canvas_gestures", true),
             idleAnimationsEnabled = prefs.getBoolean("idle_animations_enabled", true),
+            googleGeminiWidgetMode = GoogleGeminiWidgetMode.entries.getOrElse(
+                prefs.getInt("google_gemini_widget_mode", GoogleGeminiWidgetMode.BOTH.ordinal)
+            ) { GoogleGeminiWidgetMode.BOTH },
             hideStatusBarOnHome = prefs.getBoolean("hide_status_bar_home", true),
             clockFont = AuraFontOption.entries.getOrElse(
-                prefs.getInt("clock_font", AuraFontOption.SYSTEM_SANS.ordinal)
-            ) { AuraFontOption.SYSTEM_SANS },
+                prefs.getInt("clock_font", AuraFontOption.RED_HAT_TEXT.ordinal)
+            ) { AuraFontOption.RED_HAT_TEXT },
             uiFont = AuraFontOption.entries.getOrElse(
-                prefs.getInt("ui_font", AuraFontOption.SYSTEM_SANS.ordinal)
-            ) { AuraFontOption.SYSTEM_SANS },
+                prefs.getInt("ui_font", AuraFontOption.COMMISSIONER.ordinal)
+            ) { AuraFontOption.COMMISSIONER },
             clockHourWeight = ClockWeightOption.entries.getOrElse(
                 prefs.getInt("clock_hour_weight", ClockWeightOption.BLACK.ordinal)
             ) { ClockWeightOption.BLACK },
@@ -931,6 +964,9 @@ class LauncherPreferences(context: Context) {
                 ?.filter { it.isNotBlank() }
                 ?: emptyList(),
             cardCornerRadiusDp = prefs.getFloat("card_corner_radius_dp", 20f).coerceIn(8f, 28f),
+            cardShadowLevel = CardShadowLevel.entries.getOrElse(
+                prefs.getInt("card_shadow_level", CardShadowLevel.NONE.ordinal)
+            ) { CardShadowLevel.NONE },
             customAppLabels = readStringMap(prefs, "custom_app_labels"),
             customAppSwipeUpActions = readStringMap(prefs, "custom_app_swipe_up"),
             customAppSwipeDownActions = readStringMap(prefs, "custom_app_swipe_down"),
@@ -1089,6 +1125,7 @@ class LauncherPreferences(context: Context) {
             putStringSet("hidden_media_apps", c.hiddenMediaAppPackages)
             putString("media_app_order", c.mediaAppOrder.joinToString(","))
             putFloat("card_corner_radius_dp", c.cardCornerRadiusDp)
+            putInt("card_shadow_level", c.cardShadowLevel.ordinal)
             putString("custom_app_labels", org.json.JSONObject().apply {
                 c.customAppLabels.forEach { (k, v) -> put(k, v) }
             }.toString())
@@ -1147,6 +1184,8 @@ class LauncherPreferences(context: Context) {
             putBoolean("android_auto_driving", c.androidAutoDrivingModeEnabled)
             putBoolean("canvas_gestures", c.canvasGesturesEnabled)
             putBoolean("idle_animations_enabled", c.idleAnimationsEnabled)
+            putInt("google_gemini_widget_mode", c.googleGeminiWidgetMode.ordinal)
+            putString("default_payment_app_pkg", c.defaultPaymentAppPackage)
             putBoolean("hide_status_bar_home", c.hideStatusBarOnHome)
             putInt("clock_font", c.clockFont.ordinal)
             putInt("ui_font", c.uiFont.ordinal)
@@ -1185,6 +1224,7 @@ class LauncherPreferences(context: Context) {
             }
             apply()
         }
+        NimbleThemeProvider.notifyChanged(appContext)
     }
 
     private fun readStringMap(prefs: android.content.SharedPreferences, key: String): Map<String, String> {
