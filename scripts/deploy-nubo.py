@@ -31,11 +31,11 @@ STORE_ES = STORE_EN / "es"
 RELEASE_NOTES = [
     {
         "language": "en-US",
-        "text": "Added Guest Mode (full access, no saving), neutral age screen, child-safe mode, parental gate for purchases, Google Sign-In release fix, flag language selectors, and new Nubo icon.",
+        "text": "Added Firebase OAuth fallback for Google Sign-In, bigger Nubo mascot on the welcome screen, and custom puffy 3D Nubo title wordmark.",
     },
     {
         "language": "es-419",
-        "text": "Se agregó Modo Invitado (acceso total, sin guardar), pantalla neutral de edad, modo infantil seguro, control parental en compras, corrección de Google Sign-In y nuevo ícono de Nubo.",
+        "text": "Se agregó respaldo OAuth de Firebase para Google Sign-In, un Nubo más grande en la pantalla de inicio y el nuevo título 3D de Nubo.",
     },
 ]
 
@@ -202,10 +202,9 @@ def main() -> None:
         print(f"   ✅ Uploaded versionCode {version_code}")
 
         # 2. Assign to INTERNAL and ALPHA (closed beta)
-        # Note: draft apps on Google Play only accept status="draft" releases via API
-        print("\n2. Updating tracks (status=draft for draft app)...")
-        assign_track(edits, edit_id, "internal", version_code, "draft")
-        assign_track(edits, edit_id, "alpha", version_code, "draft")
+        print("\n2. Updating tracks (status=completed)...")
+        assign_track(edits, edit_id, "internal", version_code, "completed")
+        assign_track(edits, edit_id, "alpha", version_code, "completed")
 
         # 3. Update listings & graphics for en-US and es-419
         print("\n3. Updating store listings and graphics...")

@@ -1,7 +1,7 @@
 name: nubo
 description: "Nubo — Pure cozy 3D Pixar-style virtual cloud pet with rooms, mini-games, cosmetics & cloud sync."
 publish_to: 'none'
-version: 1.0.0+3
+version: 1.0.0+4
 
 environment:
   sdk: ^3.12.1
@@ -37,3 +37,9 @@ flutter:
   assets:
     - assets/characters/
     - assets/rooms/
+
+  fonts:
+    - family: Fredoka
+      fonts:
+        - asset: assets/fonts/Fredoka-SemiBold.ttf
+          weight: 600

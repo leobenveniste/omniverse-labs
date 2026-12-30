@@ -3,11 +3,17 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nubo/app.dart';
 import 'package:nubo/controllers/nubo_store.dart';
 import 'package:nubo/widgets/language_flag.dart';
+import 'package:nubo/widgets/nubo_wordmark.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   testWidgets('Neutral age screen displays before auth and enforces child mode',
       (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1080, 2200);
+    tester.view.devicePixelRatio = 2.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
     SharedPreferences.setMockInitialValues({});
     final store = NuboStore();
     store.isInitialized = true;
@@ -41,7 +47,7 @@ void main() {
     await tester.pumpWidget(NuboApp(store: store));
     await tester.pump();
 
-    expect(find.text('Nubo'), findsOneWidget);
+    expect(find.byType(NuboWordmark), findsOneWidget);
     expect(find.text('Continue with Google'), findsOneWidget);
     expect(find.text('Play as Guest'), findsOneWidget);
 
@@ -86,6 +92,7 @@ void main() {
     await tester.pumpWidget(NuboApp(store: store));
     await tester.pump();
 
+    await tester.ensureVisible(find.text('Play as Guest'));
     await tester.tap(find.text('Play as Guest'));
     await tester.pump();
 

@@ -8,6 +8,7 @@ import '../../models/cosmetic_item.dart';
 import '../../models/pet_state.dart';
 import '../../rig/nubo_rig.dart';
 import '../../widgets/language_flag.dart';
+import '../../widgets/nubo_wordmark.dart';
 
 class AuthGateScreen extends StatefulWidget {
   const AuthGateScreen({super.key, required this.store});
@@ -118,20 +119,17 @@ class _AuthGateScreenState extends State<AuthGateScreen> {
                         ),
                       ),
                       const Spacer(),
-                      const NuboRig(
+                      NuboRig(
                         mood: PetMood.happy,
-                        equipped: EquippedLoadout(),
-                        size: 240,
-                      ),
-                      const SizedBox(height: NuboSpacing.s16),
-                      Text(
-                        l10n.appTitle,
-                        style: textTheme.displaySmall?.copyWith(
-                          fontSize: 36,
-                          color: NuboColors.inkDark,
-                        ),
+                        equipped: const EquippedLoadout(),
+                        size: (constraints.maxHeight * 0.42).clamp(210.0, 340.0),
                       ),
                       const SizedBox(height: NuboSpacing.s8),
+                      NuboWordmark(
+                        text: l10n.appTitle,
+                        fontSize: 56,
+                      ),
+                      const SizedBox(height: NuboSpacing.s12),
                       Text(
                         l10n.onboardingTagline,
                         style: textTheme.titleMedium?.copyWith(

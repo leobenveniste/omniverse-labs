@@ -86,22 +86,39 @@ class CloudService {
       );
     }
 
-    final googleUser = await _createGoogleSignIn().signIn();
-    if (googleUser == null) {
-      throw Exception('Google sign-in cancelled');
+    try {
+      final googleUser = await _createGoogleSignIn().signIn();
+      if (googleUser == null) {
+        throw Exception('Google sign-in cancelled');
+      }
+      final googleAuth = await googleUser.authentication;
+      final cred = GoogleAuthProvider.credential(
+        accessToken: googleAuth.accessToken,
+        idToken: googleAuth.idToken,
+      );
+      final userCred = await FirebaseAuth.instance.signInWithCredential(cred);
+      final user = userCred.user!;
+      return CloudUser(
+        uid: user.uid,
+        displayName: user.displayName ?? 'Cloud Friend',
+        photoUrl: user.photoURL,
+      );
+    } catch (e) {
+      if (e.toString().contains('cancelled')) rethrow;
+      debugPrint(
+        'Nubo CloudService: GoogleSignIn failed ($e), falling back to Firebase Auth OAuth',
+      );
+      final provider = GoogleAuthProvider()
+        ..addScope('email')
+        ..addScope('profile');
+      final userCred = await FirebaseAuth.instance.signInWithProvider(provider);
+      final user = userCred.user!;
+      return CloudUser(
+        uid: user.uid,
+        displayName: user.displayName ?? 'Cloud Friend',
+        photoUrl: user.photoURL,
+      );
     }
-    final googleAuth = await googleUser.authentication;
-    final cred = GoogleAuthProvider.credential(
-      accessToken: googleAuth.accessToken,
-      idToken: googleAuth.idToken,
-    );
-    final userCred = await FirebaseAuth.instance.signInWithCredential(cred);
-    final user = userCred.user!;
-    return CloudUser(
-      uid: user.uid,
-      displayName: user.displayName ?? 'Cloud Friend',
-      photoUrl: user.photoURL,
-    );
   }
 
   Future<void> signOut() async {
