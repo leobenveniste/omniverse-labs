@@ -51,11 +51,51 @@ class _WardrobeSheetState extends State<WardrobeSheet> {
     }
   }
 
+  static const _curatedSlots = [
+    CosmeticSlot.hat,
+    CosmeticSlot.accessory,
+    CosmeticSlot.skin,
+    CosmeticSlot.moodEffect,
+  ];
+
+  static const _curatedItemIds = {
+    'hat_none',
+    'hat_sprout',
+    'hat_beanie',
+    'hat_wizard',
+    'hat_crown',
+    'acc_none',
+    'acc_scarf',
+  };
+
+  String? _previewAssetForItem(String id) {
+    switch (id) {
+      case 'hat_crown':
+        return 'assets/characters/nubo_crown.png';
+      case 'hat_beanie':
+        return 'assets/characters/nubo_beanie.png';
+      case 'hat_sprout':
+        return 'assets/characters/nubo_sprout.png';
+      case 'hat_wizard':
+        return 'assets/characters/nubo_wizard.png';
+      case 'acc_scarf':
+        return 'assets/characters/nubo_scarf.png';
+      default:
+        return null;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final store = widget.store;
-    final items = NuboCatalog.bySlot(_activeSlot);
+    final items = NuboCatalog.bySlot(_activeSlot).where((item) {
+      if (_activeSlot == CosmeticSlot.hat ||
+          _activeSlot == CosmeticSlot.accessory) {
+        return _curatedItemIds.contains(item.id);
+      }
+      return true;
+    }).toList();
 
     return SizedBox(
       height: MediaQuery.of(context).size.height * 0.85,
@@ -128,7 +168,7 @@ class _WardrobeSheetState extends State<WardrobeSheet> {
               scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.symmetric(horizontal: NuboSpacing.s16),
               child: Row(
-                children: CosmeticSlot.values.map((slot) {
+                children: _curatedSlots.map((slot) {
                   final selected = slot == _activeSlot;
                   return Padding(
                     padding: const EdgeInsets.only(right: NuboSpacing.s8),
@@ -214,7 +254,15 @@ class _WardrobeSheetState extends State<WardrobeSheet> {
                         child: Column(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            CosmeticPreviewIcon(item: item, size: 48),
+                            if (_previewAssetForItem(item.id) != null)
+                              Image.asset(
+                                _previewAssetForItem(item.id)!,
+                                width: 62,
+                                height: 62,
+                                fit: BoxFit.contain,
+                              )
+                            else
+                              CosmeticPreviewIcon(item: item, size: 48),
                             const SizedBox(height: NuboSpacing.s4),
                             Text(
                               item.localizedName(store.localeCode),

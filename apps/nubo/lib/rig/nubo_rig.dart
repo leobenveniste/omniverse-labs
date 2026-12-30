@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 import '../core/theme/nubo_theme.dart';
 import '../models/cosmetic_item.dart';
 import '../models/pet_state.dart';
-import 'cosmetic_painter.dart';
 import 'particle_system.dart';
 
 /// Expressive 2.5D Pixar-style Nubo presentation rig:
@@ -207,6 +206,26 @@ class NuboRigState extends State<NuboRig> with TickerProviderStateMixin {
 
   String _assetForMood() {
     if (widget.isEatingOverride) return 'assets/characters/nubo_eating.png';
+    if (widget.mood == PetMood.sleepy) {
+      return 'assets/characters/nubo_sleepy.png';
+    }
+    if (widget.mood == PetMood.eating) {
+      return 'assets/characters/nubo_eating.png';
+    }
+    // Curated full 3D-rendered wearable sprites (true 3D lighting & fit, zero overlays)
+    switch (widget.equipped.hat) {
+      case 'hat_crown':
+        return 'assets/characters/nubo_crown.png';
+      case 'hat_beanie':
+        return 'assets/characters/nubo_beanie.png';
+      case 'hat_sprout':
+        return 'assets/characters/nubo_sprout.png';
+      case 'hat_wizard':
+        return 'assets/characters/nubo_wizard.png';
+    }
+    if (widget.equipped.accessory == 'acc_scarf') {
+      return 'assets/characters/nubo_scarf.png';
+    }
     switch (widget.mood) {
       case PetMood.happy:
         return 'assets/characters/nubo_happy.png';
@@ -233,16 +252,9 @@ class NuboRigState extends State<NuboRig> with TickerProviderStateMixin {
   @override
   Widget build(BuildContext context) {
     final skin = NuboCatalog.byId(widget.equipped.skin);
-    final hat = NuboCatalog.byId(widget.equipped.hat);
-    final eyes = NuboCatalog.byId(widget.equipped.eyes);
-    final acc = NuboCatalog.byId(widget.equipped.accessory);
     final hasTint = skin != null && skin.id != 'skin_classic';
     final effectiveMood =
         widget.isEatingOverride ? PetMood.eating : widget.mood;
-    final anchors = NuboAnchors.forMood(
-      effectiveMood,
-      isEating: widget.isEatingOverride,
-    );
     final lighting =
         widget.lighting ?? RoomLighting.forRoom(0, isNight: widget.isNight);
     final imgSize = widget.size * 0.92;
@@ -337,7 +349,6 @@ class NuboRigState extends State<NuboRig> with TickerProviderStateMixin {
             final shadowFactor = (1.0 - (-totalY) / 140.0).clamp(0.68, 1.15);
             final shadowAlpha = (widget.isNight ? 0.52 : 0.28) *
                 (shadowFactor.clamp(0.75, 1.1));
-            final secondarySway = sin(t - 0.6) * 0.05;
             final blushIntensity = (widget.isEatingOverride ? 0.45 : 0.0) +
                 _blushCtrl.value * 0.45;
 
@@ -472,7 +483,7 @@ class NuboRigState extends State<NuboRig> with TickerProviderStateMixin {
                           // Dynamic petting/eating rosy blush cheeks
                           if (blushIntensity > 0.02)
                             Positioned(
-                              top: imgSize * (anchors.eyesCenterY + 0.045),
+                              top: imgSize * 0.44,
                               width: imgSize * 0.46,
                               child: Row(
                                 mainAxisAlignment:
@@ -487,77 +498,6 @@ class NuboRigState extends State<NuboRig> with TickerProviderStateMixin {
                                     opacity: blushIntensity.clamp(0.0, 0.7),
                                   ),
                                 ],
-                              ),
-                            ),
-
-                          // Fitted Eye / Glasses Cosmetic (no emojis!)
-                          if (eyes != null &&
-                              eyes.id != 'eyes_classic' &&
-                              effectiveMood != PetMood.sleepy)
-                            Positioned(
-                              top: imgSize * (anchors.eyesCenterY - 0.075),
-                              child: FittedCosmeticLayer(
-                                itemId: eyes.id,
-                                slot: CosmeticSlot.eyes,
-                                width: imgSize * anchors.eyesSpan,
-                                height: imgSize * 0.16,
-                              ),
-                            ),
-
-                          // Fitted Accessory Cosmetic (scarf, bow, boba, umbrella, rainbow)
-                          if (acc != null && acc.id != 'acc_none')
-                            Positioned(
-                              top: acc.id == 'acc_umbrella' ||
-                                      acc.id == 'acc_boba'
-                                  ? imgSize * (anchors.neckY - 0.04)
-                                  : acc.id == 'acc_rainbow'
-                                      ? imgSize * (anchors.hatTop - 0.16)
-                                      : imgSize * anchors.neckY,
-                              right: acc.id == 'acc_umbrella'
-                                  ? imgSize * 0.02
-                                  : acc.id == 'acc_boba'
-                                      ? imgSize * 0.08
-                                      : null,
-                              child: Transform.rotate(
-                                angle: secondarySway * 0.6,
-                                child: FittedCosmeticLayer(
-                                  itemId: acc.id,
-                                  slot: CosmeticSlot.accessory,
-                                  width: acc.id == 'acc_rainbow'
-                                      ? imgSize * 0.68
-                                      : acc.id == 'acc_scarf'
-                                          ? imgSize * 0.44
-                                          : imgSize * 0.24,
-                                  height: acc.id == 'acc_rainbow'
-                                      ? imgSize * 0.34
-                                      : acc.id == 'acc_scarf'
-                                          ? imgSize * 0.20
-                                          : imgSize * 0.22,
-                                ),
-                              ),
-                            ),
-
-                          // Fitted Hat Cosmetic seated on Nubo's swirl with secondary sway
-                          if (hat != null && hat.id != 'hat_none')
-                            Positioned(
-                              top: imgSize *
-                                  (hat.id == 'hat_halo'
-                                      ? anchors.hatTop - 0.08
-                                      : anchors.hatTop - 0.06),
-                              child: Transform.rotate(
-                                angle: secondarySway,
-                                child: FittedCosmeticLayer(
-                                  itemId: hat.id,
-                                  slot: CosmeticSlot.hat,
-                                  width: hat.id == 'hat_sprout'
-                                      ? imgSize * 0.26
-                                      : hat.id == 'hat_wizard'
-                                          ? imgSize * 0.48
-                                          : imgSize * 0.38,
-                                  height: hat.id == 'hat_wizard'
-                                      ? imgSize * 0.30
-                                      : imgSize * 0.22,
-                                ),
                               ),
                             ),
                         ],

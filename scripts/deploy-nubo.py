@@ -31,11 +31,11 @@ STORE_ES = STORE_EN / "es"
 RELEASE_NOTES = [
     {
         "language": "en-US",
-        "text": "Full visual rework: 5 distinct full-bleed cozy rooms, plush 3D UI buttons & meters, custom-illustrated fitted cosmetics (no pasted emojis), expressive Nubo animations, and room-matched lighting/shadows.",
+        "text": "Real 3D Pixar-rendered wearables! Curated starter Wardrobe with Nubo wearing the Royal Crown, Honey Beanie, Cozy Scarf, Leaf Sprout, and Starry Wizard Hat — zero overlays, 100% genuine 3D fit & shadows.",
     },
     {
         "language": "es-419",
-        "text": "Rediseño visual completo: 5 salas a pantalla completa con colores distintos, botones y medidores 3D plush, cosméticos ilustrados ajustados a Nubo, animaciones más expresivas e iluminación/sombras por sala.",
+        "text": "¡Accesorios 3D reales estilo Pixar! Vestidor renovado con Nubo usando Corona Real, Gorrito Miel, Bufanda Cozy, Brote Verde y Gorro de Mago Estelar — ajuste y sombras 3D reales.",
     },
 ]
 
