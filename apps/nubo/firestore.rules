@@ -1,0 +1,283 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model — Nubo (com.omniverselabs.nubo)
+// ===============================================================
+//
+// Collection: users
+// Document ID: {uid} (matches Firebase Auth request.auth.uid)
+// Access: Strictly owner-only read, create, update, and delete.
+//         (delete allowed for in-app Delete Account / GDPR compliance)
+// Fields (all top-level maps required, no extraneous fields):
+//   - profile: map (required)
+//       - displayName: string (required, length 0..60)
+//       - photoUrl: string or null (required, if string must be http/https URL <= 2048 chars)
+//       - createdAt: timestamp (required, immutable after create, == request.time on create)
+//       - locale: string (required, 'en' or 'es')
+//   - pet: map (required)
+//       - name: string (required, length 1..24)
+//       - level: int (required, 1..999)
+//       - xp: int (required, 0..100000000)
+//       - hunger: number (required, 0..100)
+//       - hygiene: number (required, 0..100)
+//       - energy: number (required, 0..100)
+//       - happiness: number (required, 0..100)
+//       - isSleeping: bool (required)
+//       - lastUpdatedAt: timestamp (required, == request.time on create; unchanged or == request.time on update)
+//   - currency: map (required)
+//       - coins: int (required, 0..10000000)
+//       - gems: int (required, 0..1000000)
+//       - stardust: int (required, 0..1000000)
+//       - isVip: bool (required)
+//       - adsRemoved: bool (required)
+//       NOTE: For production monetization hardening, move mutations of
+//             currency/isVip/adsRemoved to trusted Cloud Functions (Admin SDK)
+//             after Play Billing / App Store receipt verification.
+//   - equipped: map (required)
+//       - skin: string (required, length 0..64)
+//       - eyes: string (required, length 0..64)
+//       - hat: string (required, length 0..64)
+//       - accessory: string (required, length 0..64)
+//       - moodEffect: string (required, length 0..64)
+//       - roomTheme: string (required, length 0..64)
+//   - inventory: map (required)
+//       - ownedItemIds: list of strings (required, size <= 500)
+//       - foodCounts: map (required, size <= 100)
+//   - streak: map (required)
+//       - currentDay: int (required, 0..7)
+//       - lastClaimDate: string or null (required, if string length <= 32)
+//       - dailyQuests: list (required, size <= 20)
+//   - stats: map (required)
+//       - bestSnackDrop: int (required, 0..10000000)
+//       - bestSkyHop: int (required, 0..10000000)
+//       - bestMatchRush: int (required, 0..10000000)
+//
+// Collection: leaderboards/{gameId}/scores
+// Document ID: {uid} (matches Firebase Auth request.auth.uid)
+// Path constraint: gameId in ['snack_drop', 'sky_hop', 'match_rush']
+// Access:
+//   - read: any authenticated user (supports global leaderboard queries)
+//   - create: owner only, valid schema & updatedAt == request.time
+//   - update: owner only, valid schema, updatedAt == request.time, score >= resource.data.score
+//   - delete: owner only (GDPR / Play Store account deletion compliance)
+// Fields (no extraneous fields):
+//   - score: int (required, 0..1000000)
+//   - displayName: string (required, length 0..60)
+//   - skinId: string (required, length 0..64)
+//   - hatId: string (required, length 0..64)
+//   - updatedAt: timestamp (required, == request.time)
+//
+// All other collections and documents are denied by default.
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    // Check if the user is authenticated
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // Check if the authenticated user owns the resource by path UID
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    // Validate that a map contains only and all expected keys
+    function hasExactKeys(mapData, keys) {
+      return mapData is map &&
+             mapData.keys().hasAll(keys) &&
+             mapData.keys().hasOnly(keys);
+    }
+
+    // Validate a bounded string value
+    function isBoundedString(val, minLen, maxLen) {
+      return val is string &&
+             val.size() >= minLen &&
+             val.size() <= maxLen;
+    }
+
+    // Validate URL format (must start with https:// or http://) with length cap
+    function isValidUrl(url) {
+      return url is string &&
+             url.size() <= 2048 &&
+             (url.matches('^https://.*') || url.matches('^http://.*'));
+    }
+
+    // Validate a number within an inclusive range (accepts int or float)
+    function isNumberInRange(val, minVal, maxVal) {
+      return val is number && val >= minVal && val <= maxVal;
+    }
+
+    // Validate an integer within an inclusive range
+    function isIntInRange(val, minVal, maxVal) {
+      return val is int && val >= minVal && val <= maxVal;
+    }
+
+    // Validate a list size limit
+    function isValidList(listData, maxSize) {
+      return listData is list && listData.size() <= maxSize;
+    }
+
+    // Check whether a gameId is a supported Nubo mini-game
+    function isValidGameId(gameId) {
+      return gameId in ['snack_drop', 'sky_hop', 'match_rush'];
+    }
+
+    // ===============================================================
+    // Domain Validators (Used in BOTH create and update rules)
+    // ===============================================================
+
+    function isValidProfile(profile) {
+      return hasExactKeys(profile, ['displayName', 'photoUrl', 'createdAt', 'locale']) &&
+             isBoundedString(profile.displayName, 0, 60) &&
+             (profile.photoUrl == null || isValidUrl(profile.photoUrl)) &&
+             profile.createdAt is timestamp &&
+             profile.locale in ['en', 'es'];
+    }
+
+    function isValidPet(pet) {
+      return hasExactKeys(pet, [
+               'name', 'level', 'xp', 'hunger', 'hygiene',
+               'energy', 'happiness', 'isSleeping', 'lastUpdatedAt'
+             ]) &&
+             isBoundedString(pet.name, 1, 24) &&
+             isIntInRange(pet.level, 1, 999) &&
+             isIntInRange(pet.xp, 0, 100000000) &&
+             isNumberInRange(pet.hunger, 0, 100) &&
+             isNumberInRange(pet.hygiene, 0, 100) &&
+             isNumberInRange(pet.energy, 0, 100) &&
+             isNumberInRange(pet.happiness, 0, 100) &&
+             pet.isSleeping is bool &&
+             pet.lastUpdatedAt is timestamp;
+    }
+
+    function isValidCurrency(currency) {
+      return hasExactKeys(currency, ['coins', 'gems', 'stardust', 'isVip', 'adsRemoved']) &&
+             isIntInRange(currency.coins, 0, 10000000) &&
+             isIntInRange(currency.gems, 0, 1000000) &&
+             isIntInRange(currency.stardust, 0, 1000000) &&
+             currency.isVip is bool &&
+             currency.adsRemoved is bool;
+    }
+
+    function isValidEquipped(equipped) {
+      return hasExactKeys(equipped, [
+               'skin', 'eyes', 'hat', 'accessory', 'moodEffect', 'roomTheme'
+             ]) &&
+             isBoundedString(equipped.skin, 0, 64) &&
+             isBoundedString(equipped.eyes, 0, 64) &&
+             isBoundedString(equipped.hat, 0, 64) &&
+             isBoundedString(equipped.accessory, 0, 64) &&
+             isBoundedString(equipped.moodEffect, 0, 64) &&
+             isBoundedString(equipped.roomTheme, 0, 64);
+    }
+
+    function isValidOwnedItemIds(items) {
+      return isValidList(items, 500) &&
+             (items.size() == 0 || (
+               isBoundedString(items[0], 1, 64) &&
+               isBoundedString(items[items.size() - 1], 1, 64)
+             ));
+    }
+
+    function isValidInventory(inventory) {
+      return hasExactKeys(inventory, ['ownedItemIds', 'foodCounts']) &&
+             isValidOwnedItemIds(inventory.ownedItemIds) &&
+             inventory.foodCounts is map &&
+             inventory.foodCounts.size() <= 100;
+    }
+
+    function isValidStreak(streak) {
+      return hasExactKeys(streak, ['currentDay', 'lastClaimDate', 'dailyQuests']) &&
+             isIntInRange(streak.currentDay, 0, 7) &&
+             (streak.lastClaimDate == null || isBoundedString(streak.lastClaimDate, 0, 32)) &&
+             isValidList(streak.dailyQuests, 20);
+    }
+
+    function isValidStats(stats) {
+      return hasExactKeys(stats, ['bestSnackDrop', 'bestSkyHop', 'bestMatchRush']) &&
+             isIntInRange(stats.bestSnackDrop, 0, 10000000) &&
+             isIntInRange(stats.bestSkyHop, 0, 10000000) &&
+             isIntInRange(stats.bestMatchRush, 0, 10000000);
+    }
+
+    function isValidUserDoc(data) {
+      return hasExactKeys(data, [
+               'profile', 'pet', 'currency', 'equipped',
+               'inventory', 'streak', 'stats'
+             ]) &&
+             isValidProfile(data.profile) &&
+             isValidPet(data.pet) &&
+             isValidCurrency(data.currency) &&
+             isValidEquipped(data.equipped) &&
+             isValidInventory(data.inventory) &&
+             isValidStreak(data.streak) &&
+             isValidStats(data.stats);
+    }
+
+    function isValidLeaderboardScore(data) {
+      return hasExactKeys(data, [
+               'score', 'displayName', 'skinId', 'hatId', 'updatedAt'
+             ]) &&
+             isIntInRange(data.score, 0, 1000000) &&
+             isBoundedString(data.displayName, 0, 60) &&
+             isBoundedString(data.skinId, 0, 64) &&
+             isBoundedString(data.hatId, 0, 64) &&
+             data.updatedAt is timestamp &&
+             data.updatedAt == request.time;
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    // User profile, pet state, currency, cosmetics, inventory, streak, and stats
+    match /users/{uid} {
+      allow read: if isOwner(uid);
+
+      allow create: if isOwner(uid) &&
+                       isValidUserDoc(request.resource.data) &&
+                       request.resource.data.profile.createdAt == request.time &&
+                       request.resource.data.pet.lastUpdatedAt == request.time;
+
+      allow update: if isOwner(uid) &&
+                       isValidUserDoc(request.resource.data) &&
+                       // Immutable creation timestamp
+                       request.resource.data.profile.createdAt == resource.data.profile.createdAt &&
+                       // Server-authoritative timestamp if pet.lastUpdatedAt changes
+                       (request.resource.data.pet.lastUpdatedAt == resource.data.pet.lastUpdatedAt ||
+                        request.resource.data.pet.lastUpdatedAt == request.time);
+
+      // In-app Delete Account / GDPR compliance
+      allow delete: if isOwner(uid);
+    }
+
+    // Global mini-game leaderboards
+    match /leaderboards/{gameId}/scores/{uid} {
+      allow read: if isAuthenticated() && isValidGameId(gameId);
+
+      allow create: if isOwner(uid) &&
+                       isValidGameId(gameId) &&
+                       isValidLeaderboardScore(request.resource.data);
+
+      allow update: if isOwner(uid) &&
+                       isValidGameId(gameId) &&
+                       isValidLeaderboardScore(request.resource.data) &&
+                       // Only allow keeping or improving personal best score
+                       request.resource.data.score >= resource.data.score;
+
+      // In-app Delete Account / GDPR compliance
+      allow delete: if isOwner(uid) && isValidGameId(gameId);
+    }
+
+    // Default deny everything else
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
