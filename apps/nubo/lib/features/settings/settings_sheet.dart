@@ -35,7 +35,13 @@ class SettingsSheet extends StatelessWidget {
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
                   const Spacer(),
-                  if (store.cloud.isFirebaseReady)
+                  if (store.isGuest)
+                    Chip(
+                      label: Text(l10n.guestBadge),
+                      backgroundColor:
+                          NuboColors.honeyPrimary.withValues(alpha: 0.2),
+                    )
+                  else if (store.cloud.isFirebaseReady)
                     Chip(
                       label: Text(l10n.cloudSyncActive),
                       backgroundColor:
@@ -89,6 +95,26 @@ class SettingsSheet extends StatelessWidget {
                   if (context.mounted) Navigator.pop(context);
                 },
               ),
+              if (store.isGuest && !store.isChildMode)
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(
+                    Icons.cloud_upload_rounded,
+                    color: NuboColors.honeyDark,
+                  ),
+                  title: Text(l10n.btnSignInSave),
+                  onTap: () async {
+                    Navigator.pop(context);
+                    try {
+                      await store.signInWithGoogle();
+                    } catch (e) {
+                      if (!context.mounted) return;
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text(e.toString())),
+                      );
+                    }
+                  },
+                ),
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 leading: const Icon(Icons.logout_rounded),
@@ -98,7 +124,8 @@ class SettingsSheet extends StatelessWidget {
                   await store.signOut();
                 },
               ),
-              ListTile(
+              if (!store.isGuest)
+                ListTile(
                 contentPadding: EdgeInsets.zero,
                 leading: const Icon(
                   Icons.delete_forever_rounded,

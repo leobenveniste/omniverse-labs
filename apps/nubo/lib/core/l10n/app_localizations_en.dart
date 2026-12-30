@@ -249,4 +249,47 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get noLeaderboardYet => 'Be the first cloud on the board!';
+
+  @override
+  String get continueAsGuest => 'Play as Guest';
+
+  @override
+  String get guestNotice =>
+      'Guest mode: full access, progress won\'t be saved.';
+
+  @override
+  String get guestBadge => 'Guest · Not Saved';
+
+  @override
+  String get btnSignInSave => 'Sign In to Save Progress';
+
+  @override
+  String get ageGateTitle => 'Enter your birth year';
+
+  @override
+  String get ageGateHint => 'YYYY';
+
+  @override
+  String get ageGateInvalid => 'Please enter a valid year.';
+
+  @override
+  String get btnContinue => 'Continue';
+
+  @override
+  String get btnPlayNow => 'Play';
+
+  @override
+  String get childModeNotice =>
+      'Child-safe guest mode is active. No account or personal data is collected.';
+
+  @override
+  String get parentalGateTitle => 'Grown-up check';
+
+  @override
+  String parentalGateBody(int a, int b) {
+    return 'Ask a parent or guardian to answer: $a × $b = ?';
+  }
+
+  @override
+  String get parentalGateError => 'That\'s not quite right. Try again.';
 }

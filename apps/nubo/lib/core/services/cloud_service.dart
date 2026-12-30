@@ -10,12 +10,14 @@ class CloudUser {
     required this.displayName,
     this.photoUrl,
     this.isSandbox = false,
+    this.isGuest = false,
   });
 
   final String uid;
   final String displayName;
   final String? photoUrl;
   final bool isSandbox;
+  final bool isGuest;
 }
 
 class LeaderboardEntry {

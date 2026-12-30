@@ -250,4 +250,47 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get noLeaderboardYet => '¡Sé la primera nube en el ranking!';
+
+  @override
+  String get continueAsGuest => 'Jugar como invitado';
+
+  @override
+  String get guestNotice =>
+      'Modo invitado: acceso total, el progreso no se guarda.';
+
+  @override
+  String get guestBadge => 'Invitado · Sin guardar';
+
+  @override
+  String get btnSignInSave => 'Inicia sesión para guardar';
+
+  @override
+  String get ageGateTitle => 'Ingresa tu año de nacimiento';
+
+  @override
+  String get ageGateHint => 'AAAA';
+
+  @override
+  String get ageGateInvalid => 'Ingresa un año válido.';
+
+  @override
+  String get btnContinue => 'Continuar';
+
+  @override
+  String get btnPlayNow => 'Jugar';
+
+  @override
+  String get childModeNotice =>
+      'Modo infantil seguro activo. No se recopilan datos personales ni cuentas.';
+
+  @override
+  String get parentalGateTitle => 'Verificación de adultos';
+
+  @override
+  String parentalGateBody(int a, int b) {
+    return 'Pídele a un adulto que responda: $a × $b = ?';
+  }
+
+  @override
+  String get parentalGateError => 'Respuesta incorrecta. Intenta de nuevo.';
 }

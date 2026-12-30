@@ -31,11 +31,11 @@ STORE_ES = STORE_EN / "es"
 RELEASE_NOTES = [
     {
         "language": "en-US",
-        "text": "Fixed Google Sign-In in release builds, added Argentina/USA flag language selectors, updated app icon to closeup Nubo, and polished store assets.",
+        "text": "Added Guest Mode (full access, no saving), neutral age screen, child-safe mode, parental gate for purchases, Google Sign-In release fix, flag language selectors, and new Nubo icon.",
     },
     {
         "language": "es-419",
-        "text": "Se corrigió el inicio de sesión con Google en release, se agregaron banderas de Argentina/EE.UU. para idioma y el nuevo ícono de Nubo.",
+        "text": "Se agregó Modo Invitado (acceso total, sin guardar), pantalla neutral de edad, modo infantil seguro, control parental en compras, corrección de Google Sign-In y nuevo ícono de Nubo.",
     },
 ]
 

@@ -4,11 +4,24 @@ import '../../controllers/nubo_store.dart';
 import '../../core/l10n/app_localizations.dart';
 import '../../core/theme/nubo_theme.dart';
 import '../../models/cosmetic_item.dart';
+import '../../widgets/parental_gate_dialog.dart';
 
 class ShopScreen extends StatelessWidget {
   const ShopScreen({super.key, required this.store});
 
   final NuboStore store;
+
+  Future<void> _purchaseWithGate(
+    BuildContext context,
+    String sku, {
+    required bool isConsumable,
+  }) async {
+    if (store.isChildMode) {
+      final allowed = await ParentalGateDialog.show(context);
+      if (!allowed || !context.mounted) return;
+    }
+    await store.billing.buySku(sku, isConsumable: isConsumable);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -114,7 +127,8 @@ class ShopScreen extends StatelessWidget {
                 ),
                 onPressed: store.isVip
                     ? null
-                    : () => store.billing.buySku(
+                    : () => _purchaseWithGate(
+                          context,
                           NuboCatalog.vipNoAdsSku,
                           isConsumable: false,
                         ),
@@ -169,7 +183,8 @@ class ShopScreen extends StatelessWidget {
                   ),
                 ),
                 ElevatedButton(
-                  onPressed: () => store.billing.buySku(
+                  onPressed: () => _purchaseWithGate(
+                    context,
                     bundle.sku,
                     isConsumable: false,
                   ),
@@ -235,7 +250,8 @@ class ShopScreen extends StatelessWidget {
               SizedBox(
                 width: double.infinity,
                 child: ElevatedButton(
-                  onPressed: () => store.billing.buySku(
+                  onPressed: () => _purchaseWithGate(
+                    context,
                     pack.sku,
                     isConsumable: true,
                   ),

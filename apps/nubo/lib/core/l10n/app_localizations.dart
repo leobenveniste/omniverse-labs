@@ -541,6 +541,84 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Be the first cloud on the board!'**
   String get noLeaderboardYet;
+
+  /// No description provided for @continueAsGuest.
+  ///
+  /// In en, this message translates to:
+  /// **'Play as Guest'**
+  String get continueAsGuest;
+
+  /// No description provided for @guestNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Guest mode: full access, progress won\'t be saved.'**
+  String get guestNotice;
+
+  /// No description provided for @guestBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Guest · Not Saved'**
+  String get guestBadge;
+
+  /// No description provided for @btnSignInSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign In to Save Progress'**
+  String get btnSignInSave;
+
+  /// No description provided for @ageGateTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter your birth year'**
+  String get ageGateTitle;
+
+  /// No description provided for @ageGateHint.
+  ///
+  /// In en, this message translates to:
+  /// **'YYYY'**
+  String get ageGateHint;
+
+  /// No description provided for @ageGateInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Please enter a valid year.'**
+  String get ageGateInvalid;
+
+  /// No description provided for @btnContinue.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue'**
+  String get btnContinue;
+
+  /// No description provided for @btnPlayNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Play'**
+  String get btnPlayNow;
+
+  /// No description provided for @childModeNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Child-safe guest mode is active. No account or personal data is collected.'**
+  String get childModeNotice;
+
+  /// No description provided for @parentalGateTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Grown-up check'**
+  String get parentalGateTitle;
+
+  /// No description provided for @parentalGateBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask a parent or guardian to answer: {a} × {b} = ?'**
+  String parentalGateBody(int a, int b);
+
+  /// No description provided for @parentalGateError.
+  ///
+  /// In en, this message translates to:
+  /// **'That\'s not quite right. Try again.'**
+  String get parentalGateError;
 }
 
 class _AppLocalizationsDelegate

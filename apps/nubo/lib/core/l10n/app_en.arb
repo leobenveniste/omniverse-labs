@@ -81,5 +81,19 @@
   "@duplicateStardust": { "placeholders": { "amount": { "type": "int" } } },
   "cloudSyncActive": "Cloud Sync Active",
   "cloudDemoNotice": "Local Cloud Sandbox (connect google-services.json for live sync)",
-  "noLeaderboardYet": "Be the first cloud on the board!"
+  "noLeaderboardYet": "Be the first cloud on the board!",
+  "continueAsGuest": "Play as Guest",
+  "guestNotice": "Guest mode: full access, progress won't be saved.",
+  "guestBadge": "Guest · Not Saved",
+  "btnSignInSave": "Sign In to Save Progress",
+  "ageGateTitle": "Enter your birth year",
+  "ageGateHint": "YYYY",
+  "ageGateInvalid": "Please enter a valid year.",
+  "btnContinue": "Continue",
+  "btnPlayNow": "Play",
+  "childModeNotice": "Child-safe guest mode is active. No account or personal data is collected.",
+  "parentalGateTitle": "Grown-up check",
+  "parentalGateBody": "Ask a parent or guardian to answer: {a} × {b} = ?",
+  "@parentalGateBody": { "placeholders": { "a": { "type": "int" }, "b": { "type": "int" } } },
+  "parentalGateError": "That's not quite right. Try again."
 }

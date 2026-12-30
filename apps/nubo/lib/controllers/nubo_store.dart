@@ -37,8 +37,13 @@ class NuboStore extends ChangeNotifier {
   late final BillingService billing;
 
   static const _localKey = 'nubo_local_save_v1';
+  static const _ageVerifiedKey = 'nubo_age_verified_v1';
+  static const _childModeKey = 'nubo_child_mode_v1';
 
   CloudUser? user;
+  bool get isGuest => user?.isGuest ?? false;
+  bool ageVerified = false;
+  bool isChildMode = false;
   bool isBusy = false;
   bool isInitialized = false;
   String localeCode = 'en';
@@ -74,20 +79,50 @@ class NuboStore extends ChangeNotifier {
   Timer? _syncTimer;
 
   Future<void> initialize() async {
+    await _loadAgePrefs();
     await _loadLocal();
     await cloud.initialize();
     await billing.initialize();
-    user = cloud.currentUser;
-    if (user != null) {
-      await _pullFromCloud(user!.uid);
-      unawaited(playGames.signIn());
+    if (!isChildMode) {
+      user = cloud.currentUser;
+      if (user != null) {
+        await _pullFromCloud(user!.uid);
+        unawaited(playGames.signIn());
+      }
     }
     pet = pet.applyDecay(DateTime.now());
     isInitialized = true;
     notifyListeners();
   }
 
+  Future<void> _loadAgePrefs() async {
+    final prefs = await SharedPreferences.getInstance();
+    ageVerified = prefs.getBool(_ageVerifiedKey) ?? false;
+    isChildMode = prefs.getBool(_childModeKey) ?? false;
+    ads.childDirected = isChildMode;
+  }
+
+  Future<void> setAgeFromBirthYear(int birthYear) async {
+    final age = DateTime.now().year - birthYear;
+    ageVerified = true;
+    isChildMode = age < 13;
+    ads.childDirected = isChildMode;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_ageVerifiedKey, true);
+    await prefs.setBool(_childModeKey, isChildMode);
+    if (isChildMode) {
+      enterGuestMode();
+      return;
+    }
+    feedback.tap();
+    notifyListeners();
+  }
+
   Future<void> signInWithGoogle() async {
+    if (isChildMode) {
+      enterGuestMode();
+      return;
+    }
     isBusy = true;
     notifyListeners();
     try {
@@ -104,13 +139,55 @@ class NuboStore extends ChangeNotifier {
     }
   }
 
+  void enterGuestMode() {
+    _syncTimer?.cancel();
+    pet = PetState.initial();
+    coins = 320;
+    gems = 35;
+    stardust = 0;
+    isVip = false;
+    adsRemoved = false;
+    ownedItemIds = NuboCatalog.defaultOwnedIds.toSet();
+    equipped = const EquippedLoadout();
+    streakDay = 1;
+    consecutiveStreak = 0;
+    bestStreak = 0;
+    totalMealsFed = 0;
+    totalBathsCompleted = 0;
+    unlockedAchievements = {};
+    lastStreakClaimDate = null;
+    lastFreeAdSpinDate = null;
+    quests = DailyQuest.defaultQuests();
+    bestSnackDrop = 0;
+    bestSkyHop = 0;
+    bestMatchRush = 0;
+    lastLevelUp = null;
+    lastUnlockedAchievement = null;
+    user = const CloudUser(
+      uid: 'guest_local_user',
+      displayName: 'Guest',
+      isGuest: true,
+    );
+    feedback.tap();
+    notifyListeners();
+  }
+
   Future<void> signOut() async {
-    await cloud.signOut();
+    _syncTimer?.cancel();
+    if (!isGuest) {
+      await cloud.signOut();
+    }
     user = null;
     notifyListeners();
   }
 
   Future<void> deleteAccount() async {
+    if (isGuest) {
+      _syncTimer?.cancel();
+      user = null;
+      notifyListeners();
+      return;
+    }
     final uid = user?.uid;
     if (uid != null) {
       await cloud.deleteAccount(uid);
@@ -197,7 +274,9 @@ class NuboStore extends ChangeNotifier {
     unlockedAchievements.add(key);
     gems += def.rewardGems;
     lastUnlockedAchievement = def.title(localeCode);
-    unawaited(playGames.unlockAchievement(key));
+    if (!isGuest) {
+      unawaited(playGames.unlockAchievement(key));
+    }
     feedback.celebrate();
   }
 
@@ -229,7 +308,9 @@ class NuboStore extends ChangeNotifier {
     );
     _addXp(food.xpGain);
     totalMealsFed += 1;
-    unawaited(playGames.incrementAchievement('master_chef'));
+    if (!isGuest) {
+      unawaited(playGames.incrementAchievement('master_chef'));
+    }
     _unlockAchievement('first_meal');
     if (totalMealsFed >= 25) _unlockAchievement('master_chef');
     _advanceQuest('quest_feed', 1);
@@ -403,9 +484,11 @@ class NuboStore extends ChangeNotifier {
     if (consecutiveStreak > bestStreak) {
       bestStreak = consecutiveStreak;
     }
-    unawaited(
-      playGames.submitScore(gameId: 'longest_streak', score: bestStreak),
-    );
+    if (!isGuest) {
+      unawaited(
+        playGames.submitScore(gameId: 'longest_streak', score: bestStreak),
+      );
+    }
     if (bestStreak >= 3) _unlockAchievement('streak_3');
     if (bestStreak >= 7) _unlockAchievement('streak_7');
     if (bestStreak >= 30) _unlockAchievement('streak_30');
@@ -467,10 +550,9 @@ class NuboStore extends ChangeNotifier {
     } else if (gameId == 'match_rush' && score > bestMatchRush) {
       bestMatchRush = score;
     }
-    unawaited(playGames.submitScore(gameId: gameId, score: score));
-
     final currentUser = user;
-    if (currentUser != null) {
+    if (currentUser != null && !currentUser.isGuest) {
+      unawaited(playGames.submitScore(gameId: gameId, score: score));
       await cloud.submitLeaderboardScore(
         gameId: gameId,
         user: currentUser,
@@ -671,6 +753,7 @@ class NuboStore extends ChangeNotifier {
   }
 
   Future<void> _saveLocal() async {
+    if (isGuest) return;
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_localKey, jsonEncode(_toPayload()));
   }
@@ -683,6 +766,7 @@ class NuboStore extends ChangeNotifier {
   }
 
   void _schedulePersist({bool immediateCloud = false}) {
+    if (isGuest) return;
     _saveLocal();
     if (immediateCloud) {
       _syncTimer?.cancel();
@@ -696,6 +780,7 @@ class NuboStore extends ChangeNotifier {
   }
 
   void _scheduleCloudSync() {
+    if (isGuest) return;
     _syncTimer?.cancel();
     _syncTimer = Timer(const Duration(seconds: 4), () {
       final uid = user?.uid;

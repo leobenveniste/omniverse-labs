@@ -81,5 +81,19 @@
   "@duplicateStardust": { "placeholders": { "amount": { "type": "int" } } },
   "cloudSyncActive": "Nube activa",
   "cloudDemoNotice": "Modo nube local (añade google-services.json para sincronización real)",
-  "noLeaderboardYet": "¡Sé la primera nube en el ranking!"
+  "noLeaderboardYet": "¡Sé la primera nube en el ranking!",
+  "continueAsGuest": "Jugar como invitado",
+  "guestNotice": "Modo invitado: acceso total, el progreso no se guarda.",
+  "guestBadge": "Invitado · Sin guardar",
+  "btnSignInSave": "Inicia sesión para guardar",
+  "ageGateTitle": "Ingresa tu año de nacimiento",
+  "ageGateHint": "AAAA",
+  "ageGateInvalid": "Ingresa un año válido.",
+  "btnContinue": "Continuar",
+  "btnPlayNow": "Jugar",
+  "childModeNotice": "Modo infantil seguro activo. No se recopilan datos personales ni cuentas.",
+  "parentalGateTitle": "Verificación de adultos",
+  "parentalGateBody": "Pídele a un adulto que responda: {a} × {b} = ?",
+  "@parentalGateBody": { "placeholders": { "a": { "type": "int" }, "b": { "type": "int" } } },
+  "parentalGateError": "Respuesta incorrecta. Intenta de nuevo."
 }
