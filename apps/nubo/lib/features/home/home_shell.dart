@@ -9,6 +9,7 @@ import '../../models/food_item.dart';
 import '../../models/pet_state.dart';
 import '../../rig/nubo_rig.dart';
 import '../../rig/particle_system.dart';
+import '../../widgets/cozy_ui.dart';
 import '../../widgets/hud_widgets.dart';
 import '../achievements/achievements_sheet.dart';
 import '../arcade/arcade_drawer.dart';
@@ -61,8 +62,8 @@ class _HomeShellState extends State<HomeShell> {
     _eatTimer?.cancel();
     setState(() => _isEating = true);
     _kitchenRigKey.currentState
-        ?.triggerBounce(kind: ParticleKind.heart, count: 7);
-    _eatTimer = Timer(const Duration(milliseconds: 1100), () {
+        ?.triggerBounce(kind: ParticleKind.heart, count: 8);
+    _eatTimer = Timer(const Duration(milliseconds: 1150), () {
       if (mounted) setState(() => _isEating = false);
     });
   }
@@ -99,6 +100,10 @@ class _HomeShellState extends State<HomeShell> {
       animation: store,
       builder: (context, _) {
         final isNight = _roomIndex == 3 && store.pet.isSleeping;
+        final accent = NuboColors.roomAccent(_roomIndex, isNight: isNight);
+        final accentDark =
+            NuboColors.roomAccentDark(_roomIndex, isNight: isNight);
+
         final lvlUp = store.lastLevelUp;
         if (lvlUp != null) {
           WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -133,7 +138,7 @@ class _HomeShellState extends State<HomeShell> {
         return Scaffold(
           body: Stack(
             children: [
-              // 4 Pixar-style 3D Diorama Rooms in PageView
+              // 4 Full-Bleed, Edge-to-Edge, Distinct-Palette 3D Rooms
               PageView(
                 controller: _pageController,
                 onPageChanged: (i) => setState(() => _roomIndex = i),
@@ -161,7 +166,7 @@ class _HomeShellState extends State<HomeShell> {
                 ],
               ),
 
-              // Top Cozy HUD (Level, Coins, Gems, Settings)
+              // Top Plush Cozy HUD (Level, Coins, Gems, Need Meters)
               SafeArea(
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(
@@ -181,25 +186,49 @@ class _HomeShellState extends State<HomeShell> {
                               vertical: NuboSpacing.s8,
                             ),
                             decoration: BoxDecoration(
-                              color: (isNight
-                                      ? NuboColors.nightSurface
-                                      : Colors.white)
-                                  .withValues(alpha: 0.9),
+                              gradient: LinearGradient(
+                                begin: Alignment.topCenter,
+                                end: Alignment.bottomCenter,
+                                colors: [
+                                  Color.lerp(accent, Colors.white, 0.25)!,
+                                  accent,
+                                ],
+                              ),
                               borderRadius: NuboRadius.pill,
+                              border: Border.all(
+                                color: Colors.white.withValues(alpha: 0.7),
+                                width: 1.5,
+                              ),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: accentDark,
+                                  offset: const Offset(0, 3),
+                                  blurRadius: 0,
+                                ),
+                              ],
                             ),
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                if (store.isVip)
-                                  const Text('👑 ', style: TextStyle(fontSize: 12)),
+                                Icon(
+                                  store.isVip
+                                      ? Icons.workspace_premium_rounded
+                                      : Icons.star_rounded,
+                                  size: 16,
+                                  color: isNight
+                                      ? NuboColors.inkDark
+                                      : Colors.white,
+                                ),
+                                const SizedBox(width: NuboSpacing.s4),
                                 Text(
                                   l10n.levelBadge(store.pet.level),
                                   style: TextStyle(
+                                    fontFamily: 'Fredoka',
                                     fontSize: 13,
-                                    fontWeight: FontWeight.w700,
+                                    fontWeight: FontWeight.w600,
                                     color: isNight
-                                        ? NuboColors.inkLight
-                                        : NuboColors.inkDark,
+                                        ? NuboColors.inkDark
+                                        : Colors.white,
                                   ),
                                 ),
                               ],
@@ -207,7 +236,6 @@ class _HomeShellState extends State<HomeShell> {
                           ),
                           const Spacer(),
                           CurrencyPill(
-                            emoji: '🪙',
                             amount: store.coins,
                             color: NuboColors.goldCoin,
                             dark: isNight,
@@ -220,9 +248,9 @@ class _HomeShellState extends State<HomeShell> {
                           ),
                           const SizedBox(width: NuboSpacing.s8),
                           CurrencyPill(
-                            emoji: '💎',
                             amount: store.gems,
                             color: NuboColors.berryGem,
+                            isGem: true,
                             dark: isNight,
                             onTap: () => Navigator.push(
                               context,
@@ -234,7 +262,6 @@ class _HomeShellState extends State<HomeShell> {
                         ],
                       ),
                       const SizedBox(height: NuboSpacing.s12),
-                      // 4 Radial / Bar Need Pills
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
@@ -269,7 +296,7 @@ class _HomeShellState extends State<HomeShell> {
                 ),
               ),
 
-              // Side Quick Actions (Right side floating chips)
+              // Side Quick Action Bubble Medallions
               Positioned(
                 right: NuboSpacing.s16,
                 top: MediaQuery.of(context).padding.top + 128,
@@ -278,6 +305,7 @@ class _HomeShellState extends State<HomeShell> {
                     QuickActionChip(
                       icon: Icons.checkroom_rounded,
                       label: l10n.wardrobeTitle,
+                      accent: NuboColors.berryGem,
                       dark: isNight,
                       onTap: () => showModalBottomSheet<void>(
                         context: context,
@@ -290,6 +318,7 @@ class _HomeShellState extends State<HomeShell> {
                     QuickActionChip(
                       icon: Icons.storefront_rounded,
                       label: l10n.shopTitle,
+                      accent: NuboColors.honeyDark,
                       dark: isNight,
                       onTap: () => Navigator.push(
                         context,
@@ -302,6 +331,7 @@ class _HomeShellState extends State<HomeShell> {
                     QuickActionChip(
                       icon: Icons.auto_awesome_rounded,
                       label: l10n.capsuleTitle,
+                      accent: NuboColors.skyDark,
                       dark: isNight,
                       onTap: () => Navigator.push(
                         context,
@@ -314,6 +344,7 @@ class _HomeShellState extends State<HomeShell> {
                     QuickActionChip(
                       icon: Icons.card_giftcard_rounded,
                       label: l10n.questsTitle,
+                      accent: NuboColors.coralAlert,
                       badge: hasQuestBadge,
                       dark: isNight,
                       onTap: () => showModalBottomSheet<void>(
@@ -327,6 +358,7 @@ class _HomeShellState extends State<HomeShell> {
                     QuickActionChip(
                       icon: Icons.emoji_events_rounded,
                       label: store.localeCode == 'es' ? 'Logros' : 'Trophies',
+                      accent: NuboColors.goldDark,
                       dark: isNight,
                       onTap: () => showModalBottomSheet<void>(
                         context: context,
@@ -339,6 +371,7 @@ class _HomeShellState extends State<HomeShell> {
                     QuickActionChip(
                       icon: Icons.settings_rounded,
                       label: l10n.settingsTitle,
+                      accent: NuboColors.inkMuted,
                       dark: isNight,
                       onTap: () => showModalBottomSheet<void>(
                         context: context,
@@ -350,7 +383,7 @@ class _HomeShellState extends State<HomeShell> {
                 ),
               ),
 
-              // Bottom Floating Room Dock + Arcade Button
+              // Sculpted Plush Cloud Bottom Room Dock + Arcade Button
               Align(
                 alignment: Alignment.bottomCenter,
                 child: SafeArea(
@@ -365,13 +398,25 @@ class _HomeShellState extends State<HomeShell> {
                     ),
                     decoration: BoxDecoration(
                       color: (isNight ? NuboColors.nightSurface : Colors.white)
-                          .withValues(alpha: 0.94),
+                          .withValues(alpha: 0.96),
                       borderRadius: NuboRadius.pill,
+                      border: Border.all(
+                        color: isNight ? NuboColors.nightBorder : Colors.white,
+                        width: 2,
+                      ),
                       boxShadow: [
                         BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.12),
-                          blurRadius: 20,
-                          offset: const Offset(0, 8),
+                          color: isNight
+                              ? const Color(0xFF101426)
+                              : const Color(0xFFDDC8B6),
+                          offset: const Offset(0, 4),
+                          blurRadius: 0,
+                        ),
+                        BoxShadow(
+                          color: Colors.black
+                              .withValues(alpha: isNight ? 0.42 : 0.14),
+                          blurRadius: 24,
+                          offset: const Offset(0, 10),
                         ),
                       ],
                     ),
@@ -382,6 +427,8 @@ class _HomeShellState extends State<HomeShell> {
                           icon: Icons.chair_rounded,
                           label: l10n.roomLiving,
                           selected: _roomIndex == 0,
+                          accentColor: NuboColors.roomLivingAccent,
+                          darkColor: NuboColors.roomLivingDark,
                           dark: isNight,
                           onTap: () => _goToRoom(0),
                         ),
@@ -389,6 +436,8 @@ class _HomeShellState extends State<HomeShell> {
                           icon: Icons.cookie_rounded,
                           label: l10n.roomKitchen,
                           selected: _roomIndex == 1,
+                          accentColor: NuboColors.roomKitchenAccent,
+                          darkColor: NuboColors.roomKitchenDark,
                           dark: isNight,
                           onTap: () => _goToRoom(1),
                         ),
@@ -396,6 +445,8 @@ class _HomeShellState extends State<HomeShell> {
                           icon: Icons.bathtub_rounded,
                           label: l10n.roomBath,
                           selected: _roomIndex == 2,
+                          accentColor: NuboColors.roomBathAccent,
+                          darkColor: NuboColors.roomBathDark,
                           dark: isNight,
                           onTap: () => _goToRoom(2),
                         ),
@@ -403,6 +454,12 @@ class _HomeShellState extends State<HomeShell> {
                           icon: Icons.bed_rounded,
                           label: l10n.roomBedroom,
                           selected: _roomIndex == 3,
+                          accentColor: isNight
+                              ? NuboColors.roomBedNightAccent
+                              : NuboColors.roomBedDayAccent,
+                          darkColor: isNight
+                              ? NuboColors.roomBedNightDark
+                              : NuboColors.roomBedDayDark,
                           dark: isNight,
                           onTap: () => _goToRoom(3),
                         ),
@@ -410,7 +467,9 @@ class _HomeShellState extends State<HomeShell> {
                           icon: Icons.sports_esports_rounded,
                           label: l10n.arcadeTitle,
                           selected: false,
-                          accent: true,
+                          isArcade: true,
+                          accentColor: NuboColors.berryGem,
+                          darkColor: NuboColors.berryGemDark,
                           dark: isNight,
                           onTap: () => showModalBottomSheet<void>(
                             context: context,
@@ -435,12 +494,14 @@ class _HomeShellState extends State<HomeShell> {
     required bool isNight,
     required Widget child,
   }) {
+    final lighting = RoomLighting.forRoom(index, isNight: isNight);
     return Stack(
       fit: StackFit.expand,
       children: [
         Image.asset(
           _roomAsset(index, isNight),
           fit: BoxFit.cover,
+          alignment: Alignment.center,
           errorBuilder: (_, _, _) => Container(
             decoration: BoxDecoration(
               gradient: LinearGradient(
@@ -448,25 +509,28 @@ class _HomeShellState extends State<HomeShell> {
                 end: Alignment.bottomCenter,
                 colors: isNight
                     ? const [NuboColors.nightIndigo, Color(0xFF141729)]
-                    : const [NuboColors.creamBg, NuboColors.apricotBg],
+                    : [lighting.ambientTint, NuboColors.creamBg],
               ),
             ),
           ),
         ),
-        // Soft atmospheric vignette so HUD stays crisp & WCAG readable
-        Container(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [
-                (isNight ? Colors.black : Colors.white)
-                    .withValues(alpha: isNight ? 0.28 : 0.14),
-                Colors.transparent,
-                Colors.transparent,
-                (isNight ? Colors.black : const Color(0xFF4A3B32))
-                    .withValues(alpha: isNight ? 0.35 : 0.12),
-              ],
+        // Soft atmospheric edge vignette so HUD remains WCAG legible
+        IgnorePointer(
+          child: Container(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                stops: const [0.0, 0.24, 0.72, 1.0],
+                colors: [
+                  (isNight ? Colors.black : Colors.white)
+                      .withValues(alpha: isNight ? 0.34 : 0.16),
+                  Colors.transparent,
+                  Colors.transparent,
+                  (isNight ? Colors.black : lighting.shadowColor)
+                      .withValues(alpha: isNight ? 0.42 : 0.18),
+                ],
+              ),
             ),
           ),
         ),
@@ -479,16 +543,20 @@ class _HomeShellState extends State<HomeShell> {
     final store = widget.store;
     return Column(
       children: [
-        const Spacer(flex: 5),
+        const Spacer(flex: 6),
         NuboRig(
           key: _livingRigKey,
           mood: store.pet.mood,
           equipped: store.equipped,
-          size: 270,
+          size: 276,
+          lighting: RoomLighting.forRoom(0),
           onPet: store.petNubo,
         ),
         const SizedBox(height: NuboSpacing.s8),
-        _HintPill(text: l10n.hintPetNubo),
+        _HintPill(
+          text: l10n.hintPetNubo,
+          accent: NuboColors.roomLivingAccent,
+        ),
         const Spacer(flex: 4),
       ],
     );
@@ -498,7 +566,7 @@ class _HomeShellState extends State<HomeShell> {
     final store = widget.store;
     return Column(
       children: [
-        const Spacer(flex: 5),
+        const Spacer(flex: 6),
         DragTarget<FoodItem>(
           onAcceptWithDetails: (details) => _triggerEating(details.data),
           builder: (context, candidates, _) => AnimatedScale(
@@ -508,17 +576,21 @@ class _HomeShellState extends State<HomeShell> {
               key: _kitchenRigKey,
               mood: _isEating ? PetMood.eating : store.pet.mood,
               equipped: store.equipped,
-              size: 250,
+              size: 256,
+              lighting: RoomLighting.forRoom(1),
               isEatingOverride: _isEating,
               onPet: store.petNubo,
             ),
           ),
         ),
         const SizedBox(height: NuboSpacing.s8),
-        _HintPill(text: l10n.hintDragFood),
+        _HintPill(
+          text: l10n.hintDragFood,
+          accent: NuboColors.roomKitchenAccent,
+        ),
         const SizedBox(height: NuboSpacing.s12),
         SizedBox(
-          height: 86,
+          height: 88,
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.symmetric(horizontal: NuboSpacing.s16),
@@ -527,16 +599,21 @@ class _HomeShellState extends State<HomeShell> {
             itemBuilder: (context, idx) {
               final food = FoodCatalog.items[idx];
               final card = Container(
-                width: 72,
+                width: 74,
                 padding: const EdgeInsets.all(NuboSpacing.s8),
                 decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.94),
+                  color: Colors.white.withValues(alpha: 0.96),
                   borderRadius: NuboRadius.md,
-                  boxShadow: const [
+                  border: Border.all(
+                    color: NuboColors.roomKitchenAccent.withValues(alpha: 0.35),
+                    width: 1.5,
+                  ),
+                  boxShadow: [
                     BoxShadow(
-                      color: Colors.black12,
-                      blurRadius: 8,
-                      offset: Offset(0, 4),
+                      color:
+                          NuboColors.roomKitchenDark.withValues(alpha: 0.25),
+                      offset: const Offset(0, 3),
+                      blurRadius: 0,
                     ),
                   ],
                 ),
@@ -544,13 +621,34 @@ class _HomeShellState extends State<HomeShell> {
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     Text(food.emoji, style: const TextStyle(fontSize: 28)),
-                    Text(
-                      food.coinCost == 0 ? 'FREE' : '🪙${food.coinCost}',
-                      style: const TextStyle(
-                        fontSize: 10,
-                        fontWeight: FontWeight.w700,
+                    const SizedBox(height: 2),
+                    if (food.coinCost == 0)
+                      const Text(
+                        'FREE',
+                        style: TextStyle(
+                          fontFamily: 'Fredoka',
+                          fontSize: 10,
+                          fontWeight: FontWeight.w600,
+                          color: NuboColors.roomKitchenDark,
+                        ),
+                      )
+                    else
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const CozyCoinIcon(size: 11),
+                          const SizedBox(width: 2),
+                          Text(
+                            '${food.coinCost}',
+                            style: const TextStyle(
+                              fontFamily: 'Fredoka',
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              color: NuboColors.inkDark,
+                            ),
+                          ),
+                        ],
                       ),
-                    ),
                   ],
                 ),
               );
@@ -578,7 +676,7 @@ class _HomeShellState extends State<HomeShell> {
     final store = widget.store;
     return Column(
       children: [
-        const Spacer(flex: 5),
+        const Spacer(flex: 6),
         GestureDetector(
           onPanUpdate: (d) {
             _bathRigKey.currentState?.spawnBubbleAt(d.localPosition);
@@ -589,7 +687,7 @@ class _HomeShellState extends State<HomeShell> {
               store.finishBathSparkle();
               _bathRigKey.currentState?.triggerBounce(
                 kind: ParticleKind.sparkle,
-                count: 10,
+                count: 12,
               );
             }
           },
@@ -597,15 +695,19 @@ class _HomeShellState extends State<HomeShell> {
             key: _bathRigKey,
             mood: store.pet.hygiene > 80 ? PetMood.happy : store.pet.mood,
             equipped: store.equipped,
-            size: 270,
+            size: 276,
+            lighting: RoomLighting.forRoom(2),
             onPet: () {
-              _bathRigKey.currentState?.spawnBubbleAt(const Offset(135, 135));
+              _bathRigKey.currentState?.spawnBubbleAt(const Offset(138, 138));
               store.scrubCleanStep(4);
             },
           ),
         ),
         const SizedBox(height: NuboSpacing.s8),
-        _HintPill(text: l10n.hintScrubBath),
+        _HintPill(
+          text: l10n.hintScrubBath,
+          accent: NuboColors.roomBathAccent,
+        ),
         const Spacer(flex: 4),
       ],
     );
@@ -614,42 +716,77 @@ class _HomeShellState extends State<HomeShell> {
   Widget _buildBedroom(AppLocalizations l10n) {
     final store = widget.store;
     final sleeping = store.pet.isSleeping;
+    final accent =
+        sleeping ? NuboColors.roomBedNightAccent : NuboColors.roomBedDayAccent;
+    final accentDark =
+        sleeping ? NuboColors.roomBedNightDark : NuboColors.roomBedDayDark;
+
     return Column(
       children: [
-        const Spacer(flex: 4),
-        // Hanging crescent moon lamp switch
-        IconButton(
-          iconSize: 48,
-          tooltip: l10n.hintTapLamp,
-          onPressed: store.toggleSleep,
-          icon: Icon(
-            sleeping ? Icons.nights_stay_rounded : Icons.wb_sunny_rounded,
-            color: sleeping ? const Color(0xFFFFE599) : NuboColors.honeyPrimary,
+        const Spacer(flex: 5),
+        // Plush hanging moon/sun lamp switch
+        Tooltip(
+          message: l10n.hintTapLamp,
+          child: GestureDetector(
+            onTap: store.toggleSleep,
+            child: Container(
+              width: 60,
+              height: 60,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: sleeping ? NuboColors.nightSurface : Colors.white,
+                border: Border.all(
+                  color: accent,
+                  width: 2.5,
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: accent.withValues(alpha: sleeping ? 0.55 : 0.35),
+                    blurRadius: 20,
+                    spreadRadius: 2,
+                  ),
+                  BoxShadow(
+                    color: accentDark,
+                    offset: const Offset(0, 3),
+                    blurRadius: 0,
+                  ),
+                ],
+              ),
+              child: Icon(
+                sleeping ? Icons.nights_stay_rounded : Icons.wb_sunny_rounded,
+                size: 32,
+                color: sleeping
+                    ? const Color(0xFFFFE599)
+                    : NuboColors.honeyPrimary,
+              ),
+            ),
           ),
         ),
+        const SizedBox(height: NuboSpacing.s8),
         NuboRig(
           key: _bedRigKey,
           mood: sleeping ? PetMood.sleepy : store.pet.mood,
           equipped: store.equipped,
-          size: 260,
+          size: 268,
           isNight: sleeping,
+          lighting: RoomLighting.forRoom(3, isNight: sleeping),
           onPet: store.toggleSleep,
         ),
         const SizedBox(height: NuboSpacing.s8),
         _HintPill(
           text: sleeping ? l10n.sleepZzz : l10n.hintTapLamp,
           dark: sleeping,
+          accent: accent,
         ),
         if (store.pet.energy < 85 && !sleeping) ...[
           const SizedBox(height: NuboSpacing.s12),
-          ElevatedButton.icon(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: NuboColors.berryGem,
-              foregroundColor: Colors.white,
-            ),
+          CozyButton(
+            label: l10n.btnWatchAdNap,
+            icon: Icons.play_circle_outline_rounded,
+            color: NuboColors.berryGem,
+            lipColor: NuboColors.berryGemDark,
+            foregroundColor: Colors.white,
             onPressed: store.watchAdPowerNap,
-            icon: const Icon(Icons.play_circle_outline_rounded),
-            label: Text(l10n.btnWatchAdNap),
           ),
         ],
         const Spacer(flex: 4),
@@ -659,10 +796,15 @@ class _HomeShellState extends State<HomeShell> {
 }
 
 class _HintPill extends StatelessWidget {
-  const _HintPill({required this.text, this.dark = false});
+  const _HintPill({
+    required this.text,
+    this.dark = false,
+    this.accent = NuboColors.honeyPrimary,
+  });
 
   final String text;
   final bool dark;
+  final Color accent;
 
   @override
   Widget build(BuildContext context) {
@@ -673,12 +815,24 @@ class _HintPill extends StatelessWidget {
       ),
       decoration: BoxDecoration(
         color: (dark ? NuboColors.nightSurface : Colors.white)
-            .withValues(alpha: 0.85),
+            .withValues(alpha: dark ? 0.9 : 0.92),
         borderRadius: NuboRadius.pill,
+        border: Border.all(
+          color: accent.withValues(alpha: 0.45),
+          width: 1.5,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: dark ? 0.35 : 0.08),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
+          ),
+        ],
       ),
       child: Text(
         text,
         style: TextStyle(
+          fontFamily: 'Fredoka',
           fontSize: 12,
           fontWeight: FontWeight.w600,
           color: dark ? NuboColors.inkLight : NuboColors.inkDark,
@@ -694,7 +848,9 @@ class _DockItem extends StatelessWidget {
     required this.label,
     required this.selected,
     required this.onTap,
-    this.accent = false,
+    required this.accentColor,
+    required this.darkColor,
+    this.isArcade = false,
     this.dark = false,
   });
 
@@ -702,43 +858,67 @@ class _DockItem extends StatelessWidget {
   final String label;
   final bool selected;
   final VoidCallback onTap;
-  final bool accent;
+  final Color accentColor;
+  final Color darkColor;
+  final bool isArcade;
   final bool dark;
 
   @override
   Widget build(BuildContext context) {
-    final color = accent
-        ? NuboColors.berryGem
-        : selected
-            ? NuboColors.honeyDark
-            : (dark ? NuboColors.inkLightMuted : NuboColors.inkMuted);
-    return InkWell(
+    final active = selected || isArcade;
+    final fg = active
+        ? (isArcade || !dark ? Colors.white : NuboColors.inkDark)
+        : (dark ? NuboColors.inkLightMuted : NuboColors.inkMuted);
+
+    return GestureDetector(
       onTap: onTap,
-      borderRadius: NuboRadius.pill,
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        padding: const EdgeInsets.symmetric(
-          horizontal: NuboSpacing.s12,
+        duration: const Duration(milliseconds: 220),
+        curve: Curves.easeOutCubic,
+        padding: EdgeInsets.symmetric(
+          horizontal: active ? NuboSpacing.s12 : NuboSpacing.s8,
           vertical: NuboSpacing.s8,
         ),
         decoration: BoxDecoration(
-          color: selected
-              ? NuboColors.honeyPrimary.withValues(alpha: 0.22)
-              : accent
-                  ? NuboColors.berryGem.withValues(alpha: 0.14)
-                  : Colors.transparent,
+          gradient: active
+              ? LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    Color.lerp(accentColor, Colors.white, 0.22)!,
+                    accentColor,
+                  ],
+                )
+              : null,
           borderRadius: NuboRadius.pill,
+          border: active
+              ? Border.all(
+                  color: Colors.white.withValues(alpha: 0.55),
+                  width: 1.5,
+                )
+              : null,
+          boxShadow: active
+              ? [
+                  BoxShadow(
+                    color: darkColor,
+                    offset: const Offset(0, 3),
+                    blurRadius: 0,
+                  ),
+                ]
+              : null,
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 22, color: color),
+            Icon(icon, size: 22, color: fg),
+            const SizedBox(height: 2),
             Text(
               label,
               style: TextStyle(
+                fontFamily: 'Fredoka',
                 fontSize: 10,
-                fontWeight: FontWeight.w700,
-                color: color,
+                fontWeight: FontWeight.w600,
+                color: fg,
               ),
             ),
           ],

@@ -31,11 +31,11 @@ STORE_ES = STORE_EN / "es"
 RELEASE_NOTES = [
     {
         "language": "en-US",
-        "text": "Added Firebase OAuth fallback for Google Sign-In, bigger Nubo mascot on the welcome screen, and custom puffy 3D Nubo title wordmark.",
+        "text": "Full visual rework: 5 distinct full-bleed cozy rooms, plush 3D UI buttons & meters, custom-illustrated fitted cosmetics (no pasted emojis), expressive Nubo animations, and room-matched lighting/shadows.",
     },
     {
         "language": "es-419",
-        "text": "Se agregó respaldo OAuth de Firebase para Google Sign-In, un Nubo más grande en la pantalla de inicio y el nuevo título 3D de Nubo.",
+        "text": "Rediseño visual completo: 5 salas a pantalla completa con colores distintos, botones y medidores 3D plush, cosméticos ilustrados ajustados a Nubo, animaciones más expresivas e iluminación/sombras por sala.",
     },
 ]
 

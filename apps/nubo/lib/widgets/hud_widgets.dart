@@ -1,53 +1,92 @@
 import 'package:flutter/material.dart';
 
 import '../core/theme/nubo_theme.dart';
+import 'cozy_ui.dart';
 
+/// Plush 3D game-native currency pill featuring custom-painted Coin/Gem icons,
+/// extruded bottom lip, and glossy cream surface.
 class CurrencyPill extends StatelessWidget {
   const CurrencyPill({
     super.key,
-    required this.emoji,
     required this.amount,
     required this.color,
+    this.isGem = false,
+    this.emoji,
     this.onTap,
     this.dark = false,
   });
 
-  final String emoji;
   final int amount;
   final Color color;
+  final bool isGem;
+  final String? emoji;
   final VoidCallback? onTap;
   final bool dark;
 
   @override
   Widget build(BuildContext context) {
+    final bg = dark ? NuboColors.nightSurface : Colors.white;
+    final lip = dark
+        ? const Color(0xFF14182B)
+        : const Color(0xFFE5D4C3);
+
     return Material(
-      color: (dark ? NuboColors.nightSurface : Colors.white)
-          .withValues(alpha: dark ? 0.9 : 0.92),
-      borderRadius: NuboRadius.pill,
+      color: Colors.transparent,
       child: InkWell(
         onTap: onTap,
         borderRadius: NuboRadius.pill,
-        child: Padding(
+        child: Container(
           padding: const EdgeInsets.symmetric(
             horizontal: NuboSpacing.s12,
             vertical: NuboSpacing.s8,
           ),
+          decoration: BoxDecoration(
+            color: bg.withValues(alpha: 0.96),
+            borderRadius: NuboRadius.pill,
+            border: Border.all(
+              color: dark
+                  ? NuboColors.nightBorder
+                  : Colors.white,
+              width: 1.5,
+            ),
+            boxShadow: [
+              BoxShadow(color: lip, offset: const Offset(0, 3), blurRadius: 0),
+              BoxShadow(
+                color: Colors.black.withValues(alpha: dark ? 0.35 : 0.08),
+                offset: const Offset(0, 6),
+                blurRadius: 12,
+              ),
+            ],
+          ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(emoji, style: const TextStyle(fontSize: 14)),
+              if (isGem)
+                const CozyGemIcon(size: 18)
+              else
+                const CozyCoinIcon(size: 18),
               const SizedBox(width: NuboSpacing.s4),
               Text(
                 '$amount',
                 style: TextStyle(
+                  fontFamily: 'Fredoka',
                   fontSize: 14,
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.w600,
                   color: dark ? NuboColors.inkLight : NuboColors.inkDark,
                 ),
               ),
               if (onTap != null) ...[
                 const SizedBox(width: NuboSpacing.s4),
-                Icon(Icons.add_circle_rounded, size: 16, color: color),
+                Container(
+                  width: 18,
+                  height: 18,
+                  decoration: BoxDecoration(
+                    color: color,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: Colors.white, width: 1.5),
+                  ),
+                  child: const Icon(Icons.add_rounded, size: 12, color: Colors.white),
+                ),
               ],
             ],
           ),
@@ -57,6 +96,8 @@ class CurrencyPill extends StatelessWidget {
   }
 }
 
+/// Plush capsule need meter with icon medallion, glowing liquid gradient fill,
+/// and subtle highlight streak.
 class StatPill extends StatelessWidget {
   const StatPill({
     super.key,
@@ -77,17 +118,39 @@ class StatPill extends StatelessWidget {
     return NuboColors.coralAlert;
   }
 
+  Color get _barDark {
+    if (value >= 65) return NuboColors.sageDark;
+    if (value >= 35) return NuboColors.honeyDark;
+    return NuboColors.coralDark;
+  }
+
   @override
   Widget build(BuildContext context) {
+    final bg = dark ? NuboColors.nightSurface : Colors.white;
+    final lip = dark ? const Color(0xFF14182B) : const Color(0xFFE5D4C3);
+    final pct = (value / 100.0).clamp(0.0, 1.0);
+
     return Container(
+      width: 78,
       padding: const EdgeInsets.symmetric(
         horizontal: NuboSpacing.s8,
         vertical: NuboSpacing.s8,
       ),
       decoration: BoxDecoration(
-        color: (dark ? NuboColors.nightSurface : Colors.white)
-            .withValues(alpha: dark ? 0.85 : 0.88),
+        color: bg.withValues(alpha: 0.94),
         borderRadius: NuboRadius.md,
+        border: Border.all(
+          color: dark ? NuboColors.nightBorder : Colors.white,
+          width: 1.5,
+        ),
+        boxShadow: [
+          BoxShadow(color: lip, offset: const Offset(0, 3), blurRadius: 0),
+          BoxShadow(
+            color: Colors.black.withValues(alpha: dark ? 0.32 : 0.08),
+            offset: const Offset(0, 6),
+            blurRadius: 10,
+          ),
+        ],
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -95,29 +158,53 @@ class StatPill extends StatelessWidget {
           Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(icon, size: 14, color: _barColor),
+              Container(
+                width: 20,
+                height: 20,
+                decoration: BoxDecoration(
+                  color: _barColor.withValues(alpha: 0.2),
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(icon, size: 12, color: _barDark),
+              ),
               const SizedBox(width: NuboSpacing.s4),
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: dark ? NuboColors.inkLight : NuboColors.inkDark,
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontFamily: 'Fredoka',
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: dark ? NuboColors.inkLight : NuboColors.inkDark,
+                  ),
                 ),
               ),
             ],
           ),
           const SizedBox(height: NuboSpacing.s4),
-          SizedBox(
-            width: 56,
-            child: ClipRRect(
+          Container(
+            height: 8,
+            width: double.infinity,
+            decoration: BoxDecoration(
+              color: (dark ? Colors.white : NuboColors.inkDark)
+                  .withValues(alpha: 0.12),
               borderRadius: NuboRadius.pill,
-              child: LinearProgressIndicator(
-                value: (value / 100.0).clamp(0.0, 1.0),
-                minHeight: 6,
-                backgroundColor:
-                    (dark ? Colors.white : NuboColors.inkDark).withValues(alpha: 0.12),
-                valueColor: AlwaysStoppedAnimation<Color>(_barColor),
+            ),
+            child: FractionallySizedBox(
+              alignment: Alignment.centerLeft,
+              widthFactor: pct,
+              child: Container(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [
+                      Color.lerp(_barColor, Colors.white, 0.24)!,
+                      _barColor,
+                    ],
+                  ),
+                  borderRadius: NuboRadius.pill,
+                ),
               ),
             ),
           ),
@@ -127,6 +214,7 @@ class StatPill extends StatelessWidget {
   }
 }
 
+/// Tactile bubble-framed side action button matching Nubo's plush aesthetic.
 class QuickActionChip extends StatelessWidget {
   const QuickActionChip({
     super.key,
@@ -135,6 +223,7 @@ class QuickActionChip extends StatelessWidget {
     required this.onTap,
     this.badge = false,
     this.dark = false,
+    this.accent = NuboColors.honeyPrimary,
   });
 
   final IconData icon;
@@ -142,39 +231,75 @@ class QuickActionChip extends StatelessWidget {
   final VoidCallback onTap;
   final bool badge;
   final bool dark;
+  final Color accent;
 
   @override
   Widget build(BuildContext context) {
+    final bg = dark ? NuboColors.nightSurface : Colors.white;
+    final lip = dark ? const Color(0xFF14182B) : const Color(0xFFE5D4C3);
+
     return Tooltip(
       message: label,
       child: Material(
-        color: (dark ? NuboColors.nightSurface : Colors.white)
-            .withValues(alpha: 0.9),
-        borderRadius: NuboRadius.md,
+        color: Colors.transparent,
         child: InkWell(
           onTap: onTap,
           borderRadius: NuboRadius.md,
           child: Stack(
             clipBehavior: Clip.none,
             children: [
-              Padding(
-                padding: const EdgeInsets.all(NuboSpacing.s12),
-                child: Icon(
-                  icon,
-                  size: 22,
-                  color: dark ? NuboColors.inkLight : NuboColors.inkDark,
+              Container(
+                width: 48,
+                height: 48,
+                decoration: BoxDecoration(
+                  color: bg.withValues(alpha: 0.94),
+                  borderRadius: NuboRadius.md,
+                  border: Border.all(
+                    color: dark
+                        ? NuboColors.nightBorder
+                        : Colors.white,
+                    width: 1.5,
+                  ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: lip,
+                      offset: const Offset(0, 3),
+                      blurRadius: 0,
+                    ),
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: dark ? 0.35 : 0.1),
+                      offset: const Offset(0, 6),
+                      blurRadius: 10,
+                    ),
+                  ],
+                ),
+                child: Center(
+                  child: Container(
+                    width: 32,
+                    height: 32,
+                    decoration: BoxDecoration(
+                      color: accent.withValues(alpha: dark ? 0.28 : 0.16),
+                      borderRadius: NuboRadius.sm,
+                    ),
+                    child: Icon(
+                      icon,
+                      size: 19,
+                      color: dark ? NuboColors.inkLight : accent,
+                    ),
+                  ),
                 ),
               ),
               if (badge)
                 Positioned(
-                  right: 6,
-                  top: 6,
+                  right: -2,
+                  top: -2,
                   child: Container(
-                    width: 8,
-                    height: 8,
-                    decoration: const BoxDecoration(
+                    width: 14,
+                    height: 14,
+                    decoration: BoxDecoration(
                       color: NuboColors.coralAlert,
                       shape: BoxShape.circle,
+                      border: Border.all(color: Colors.white, width: 2),
                     ),
                   ),
                 ),
